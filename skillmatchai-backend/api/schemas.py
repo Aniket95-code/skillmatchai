@@ -188,6 +188,9 @@ class CallDispatchRequest(BaseModel):
     include_partial: bool = True
     task_ids: list[str] | None = None
     use_ai_script: bool = True
+    provider: Literal[
+        "auto", "twilio-voice", "bland-ai", "telegram-bot", "ai-voice-simulator"
+    ] = "auto"
 
 
 class CallLogItem(BaseModel):

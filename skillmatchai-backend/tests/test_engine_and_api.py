@@ -47,6 +47,9 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "base_retry_delay_seconds", 0.01)
     routes.clear_rate_limits()
     get_embedding_engine().clear_cache()
+    import api.calling_agent as ca
+
+    ca._cached_telegram_chat = None
     storage.init_db()
     yield
 
@@ -950,3 +953,203 @@ async def test_telegram_autodiscover_chat_id_via_getupdates(monkeypatch):
     assert disp.provider == "telegram-bot"
     assert disp.dispatched_count == 1
     assert sent_payloads[0]["chat_id"] == "987654321"
+
+
+@pytest.mark.asyncio
+async def test_telegram_sync_start_contact_linking_and_per_volunteer_routing(monkeypatch):
+    from api.calling_agent import dispatch_priority_calls
+    from api.schemas import CallDispatchRequest
+
+    monkeypatch.setattr(settings, "telegram_bot_token", "123456:sync-token")
+    monkeypatch.setattr(settings, "telegram_default_chat_id", "")
+
+    vols = [
+        Volunteer(
+            id="v_aniket",
+            name="Aniket Tester",
+            skills=["Swiftwater Rescue"],
+            availability="available",
+            phone_number="+919800000001",
+        ),
+        Volunteer(
+            id="v_dr",
+            name="Dr. Amir Hassan",
+            skills=["Emergency Medicine"],
+            availability="available",
+            phone_number="+919800000002",
+        ),
+    ]
+    tasks = [
+        Task(
+            id="t_flood",
+            title="Flood Rescue",
+            required_skills=["Swiftwater Rescue"],
+            urgency_level="Critical",
+        ),
+        Task(
+            id="t_med",
+            title="Trauma Triage",
+            required_skills=["Emergency Medicine"],
+            urgency_level="Critical",
+        ),
+    ]
+    opt_res = await run_allocation(AllocationRequest(volunteers=vols, tasks=tasks, use_llm=False))
+    storage.replace_volunteers(vols)
+    storage.replace_tasks(tasks)
+    storage.save_run(opt_res, vols, tasks)
+
+    updates_batch = [
+        {
+            "update_id": 500,
+            "message": {
+                "chat": {"id": 11111, "type": "private"},
+                "from": {"first_name": "Coordinator", "username": "coord_test"},
+                "text": "/start",
+            },
+        },
+        {
+            "update_id": 501,
+            "message": {
+                "chat": {"id": 22222, "type": "private"},
+                "from": {"first_name": "Amir", "username": "amir_doc"},
+                "contact": {"phone_number": "919800000002"},
+            },
+        },
+    ]
+
+    get_calls: list[dict] = []
+    post_calls: list[tuple[str, dict]] = []
+
+    async def fake_get(self, url: str, params: dict | None = None, **kwargs):
+        get_calls.append(params or {})
+        offset = int((params or {}).get("offset", 0) or 0)
+        remaining = [u for u in updates_batch if u["update_id"] >= offset]
+        return httpx.Response(200, json={"ok": True, "result": remaining}, request=httpx.Request("GET", url))
+
+    async def fake_post(self, url: str, json: dict | None = None, **kwargs):
+        post_calls.append((url, json or {}))
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": {"message_id": 900 + len(post_calls)}},
+            request=httpx.Request("POST", url),
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(httpx.AsyncClient, "get", fake_get)
+        mp.setattr(httpx.AsyncClient, "post", fake_post)
+        with TestClient(app) as client:
+            sync_resp = client.post("/api/v1/calling-agent/telegram-sync")
+            assert sync_resp.status_code == 200
+            sync_data = sync_resp.json()
+            assert sync_data["processed"] == 2
+            assert sync_data["linked"] == 2
+            assert storage.get_telegram_offset() == 502
+
+            # Dispatch alerts now: Dr. Amir -> 22222 directly, Aniket -> fallback 11111
+            post_calls.clear()
+            disp = await dispatch_priority_calls(
+                CallDispatchRequest(
+                    run_id=opt_res.run_id,
+                    disaster_severity="Catastrophic",
+                    disaster_name="Cyclone Alert",
+                    use_ai_script=False,
+                )
+            )
+
+    assert disp.dispatched_count == 2
+    by_vol = {msg["chat_id"]: msg["text"] for _url, msg in post_calls if "sendMessage" in _url}
+    assert "22222" in by_vol
+    assert "11111" in by_vol
+    assert "Hello Dr. Amir," in by_vol["22222"]
+    assert "Tap Confirm Deployment or Unavailable below to respond." in by_vol["22222"]
+
+    # Next mock callback_query confirm:<call_id> from Dr. Amir's call and ensure allocation locks
+    med_call = next(c for c in disp.calls if c.task_id == "t_med")
+    updates_batch.append(
+        {
+            "update_id": 502,
+            "callback_query": {
+                "id": "cb-amir-1",
+                "data": f"confirm:{med_call.call_id}",
+                "message": {"message_id": 901, "chat": {"id": 22222}},
+            },
+        }
+    )
+    cb_posts: list[tuple[str, dict]] = []
+
+    async def fake_post_cb(self, url: str, json: dict | None = None, **kwargs):
+        cb_posts.append((url, json or {}))
+        return httpx.Response(200, json={"ok": True, "result": True}, request=httpx.Request("POST", url))
+
+    with monkeypatch.context() as mp:
+        mp.setattr(httpx.AsyncClient, "get", fake_get)
+        mp.setattr(httpx.AsyncClient, "post", fake_post_cb)
+        with TestClient(app) as client:
+            sync_cb = client.post("/api/v1/calling-agent/telegram-sync")
+            assert sync_cb.status_code == 200
+            assert sync_cb.json()["confirmed"] == 1
+
+    assert any("answerCallbackQuery" in u for u, _ in cb_posts)
+    assert any("editMessageReplyMarkup" in u for u, _ in cb_posts)
+    updated_call = storage.get_call_log(med_call.call_id)
+    assert updated_call is not None and updated_call.status == "confirmed"
+    latest = storage.get_latest_run()
+    assert latest is not None
+    med_alloc = next(a for a in latest.allocations if a.task_id == "t_med")
+    assert med_alloc.is_locked is True
+    assert med_alloc.status == "confirmed"
+
+
+@pytest.mark.asyncio
+async def test_telegram_ignores_bot_own_id_in_default_chat_setting(monkeypatch):
+    from api.calling_agent import dispatch_priority_calls
+    from api.schemas import CallDispatchRequest
+
+    # Bot's own user ID matches token prefix "123456" — must be ignored to prevent HTTP 403
+    monkeypatch.setattr(settings, "telegram_bot_token", "123456:guard-token")
+    monkeypatch.setattr(settings, "telegram_default_chat_id", "123456")
+
+    storage.upsert_telegram_link(chat_id="9988776655", display_name="Real Coordinator", is_default=True)
+
+    vols = [
+        Volunteer(
+            id="v_guard",
+            name="Real Coordinator",
+            skills=["Medical"],
+            availability="available",
+        )
+    ]
+    tasks = [
+        Task(
+            id="t_guard",
+            title="Clinic Dispatch",
+            required_skills=["Medical"],
+            urgency_level="Critical",
+        )
+    ]
+    opt_res = await run_allocation(AllocationRequest(volunteers=vols, tasks=tasks, use_llm=False))
+    storage.save_run(opt_res, vols, tasks)
+
+    sent_payloads: list[dict] = []
+
+    async def fake_post(self, url: str, json: dict | None = None, **kwargs):
+        sent_payloads.append(json or {})
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": {"message_id": 888}},
+            request=httpx.Request("POST", url),
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(httpx.AsyncClient, "post", fake_post)
+        disp = await dispatch_priority_calls(
+            CallDispatchRequest(
+                run_id=opt_res.run_id,
+                disaster_severity="Catastrophic",
+                disaster_name="Flood Alert",
+                use_ai_script=False,
+            )
+        )
+
+    assert disp.dispatched_count == 1
+    assert sent_payloads[0]["chat_id"] == "9988776655"

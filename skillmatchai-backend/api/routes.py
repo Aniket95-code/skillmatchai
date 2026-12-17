@@ -439,43 +439,48 @@ async def telegram_webhook(request: Request):
     except Exception:
         payload = {}
 
-    cb = payload.get("callback_query") or {}
-    data_str = str(cb.get("data") or "")
-    if ":" not in data_str:
-        return {"ok": True, "ignored": True}
-
-    action, call_id = data_str.split(":", 1)
-    if action == "confirm":
-        calling_agent.acknowledge_call(
-            call_id, CallAcknowledgeRequest(decision="confirmed", dtmf_digit="tg-confirm")
-        )
-        ack_text = "Deployment confirmed."
-    elif action == "decline":
-        calling_agent.acknowledge_call(
-            call_id, CallAcknowledgeRequest(decision="declined", dtmf_digit="tg-decline")
-        )
-        ack_text = "Marked unavailable. Backup responder will be notified."
-    else:
-        return {"ok": True, "ignored": True}
-
-    cb_id = cb.get("id")
-    token = settings.telegram_bot_token.strip()
     client = _get_http_client(request)
-    if cb_id and token and client is not None:
-        try:
-            await client.post(
-                f"https://api.telegram.com/bot{token}/answerCallbackQuery",
-                json={"callback_query_id": cb_id, "text": ack_text},
-            )
-        except Exception:
-            pass
+    if payload.get("callback_query"):
+        return await calling_agent.handle_telegram_callback(payload["callback_query"], client)
+    if payload.get("message"):
+        token = settings.telegram_bot_token.strip()
+        if token and client is not None:
+            return await calling_agent._handle_telegram_message(payload["message"], token, client)
+    return {"ok": True, "ignored": True}
 
-    return {"ok": True, "call_id": call_id, "action": action}
+
+@router.post("/calling-agent/telegram-sync")
+async def telegram_sync(request: Request, _: None = Depends(verify_api_auth)):
+    """Polls unconsumed Telegram updates (/start, /link, Confirm/Decline buttons) immediately."""
+    token = settings.telegram_bot_token.strip()
+    if not token:
+        return {"processed": 0, "confirmed": 0, "declined": 0, "linked": 0, "configured": False}
+
+    client = _get_http_client(request)
+    owns_client = False
+    if client is None:
+        client = httpx.AsyncClient(timeout=10.0)
+        owns_client = True
+
+    try:
+        res = await calling_agent.sync_telegram_updates(client, timeout=0)
+        chat_id = await calling_agent._resolve_telegram_chat_id(token, client)
+        links = storage.list_telegram_links()
+        return {
+            **res,
+            "configured": True,
+            "chat_ready": bool(chat_id),
+            "chat_id": chat_id,
+            "linked_count": len(links),
+        }
+    finally:
+        if owns_client:
+            await client.aclose()
 
 
 @router.get("/calling-agent/telegram-status")
 async def telegram_status(request: Request, _: None = Depends(verify_api_auth)):
-    """Checks Telegram Bot readiness and whether a target chat_id is registered."""
+    """Checks Telegram Bot readiness, syncs recent chats, and reports linked volunteer chats."""
     token = settings.telegram_bot_token.strip()
     if not token:
         return {
@@ -483,6 +488,8 @@ async def telegram_status(request: Request, _: None = Depends(verify_api_auth)):
             "bot_username": None,
             "chat_ready": False,
             "chat_id": None,
+            "linked_count": 0,
+            "links": [],
             "message": "TELEGRAM_BOT_TOKEN is not set in backend .env.",
         }
 
@@ -501,17 +508,35 @@ async def telegram_status(request: Request, _: None = Depends(verify_api_auth)):
         except Exception:
             pass
 
+        try:
+            await calling_agent.sync_telegram_updates(client, timeout=0)
+        except Exception:
+            pass
+
         chat_id = await calling_agent._resolve_telegram_chat_id(token, client)
+        links = storage.list_telegram_links()
+        public_links = [
+            {
+                "chat_id": row.get("chat_id"),
+                "volunteer_id": row.get("volunteer_id"),
+                "display_name": row.get("display_name"),
+                "username": row.get("username"),
+            }
+            for row in links
+        ]
+        bot_label = bot_username or "Skill_matchh_bot"
         return {
             "configured": True,
             "bot_username": bot_username,
             "chat_ready": bool(chat_id),
             "chat_id": chat_id,
+            "linked_count": len(public_links),
+            "links": public_links,
             "message": (
-                f"Connected to chat {chat_id}"
+                f"Connected to @{bot_label} ({len(public_links)} linked chat(s), default {chat_id})"
                 if chat_id
                 else (
-                    f"Open https://t.me/{bot_username or 'Skill_matchh_bot'} and tap Start (/start), "
+                    f"Open https://t.me/{bot_label} and tap Start (/start), "
                     "or set TELEGRAM_DEFAULT_CHAT_ID in .env."
                 )
             ),

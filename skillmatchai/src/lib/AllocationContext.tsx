@@ -6,6 +6,7 @@ import {
   ApiError,
   CallDispatchResponse,
   CallLogItem,
+  CallingProviderOption,
   DEFAULT_SCORING_SETTINGS,
   DisasterSeverity,
   LockedAssignment,
@@ -31,6 +32,7 @@ import {
   parseVolunteers,
   saveSettingsApi,
   syncTasksApi,
+  syncTelegramApi,
   syncVolunteersApi,
   upsertTaskApi,
   upsertVolunteerApi,
@@ -173,6 +175,7 @@ interface AllocationState {
     disaster_name?: string;
     include_partial?: boolean;
     task_ids?: string[];
+    provider?: CallingProviderOption;
   }) => Promise<CallDispatchResponse | ApiError>;
   acknowledgeCallById: (
     callId: string,
@@ -181,6 +184,7 @@ interface AllocationState {
   ) => Promise<void>;
   clearCallHistory: () => Promise<void>;
   refreshCallLogs: () => Promise<void>;
+  syncTelegramAndRefresh: () => Promise<{ processed: number; confirmed: number; declined: number }>;
 }
 
 const AllocationContext = createContext<AllocationState | null>(null);
@@ -204,6 +208,7 @@ export function AllocationProvider({ children }: { children: React.ReactNode }) 
   const [isCalling, setIsCalling] = useState(false);
   const [callingProgress, setCallingProgress] = useState(0);
   const hydratedRef = useRef(false);
+  const confirmedCountRef = useRef(0);
 
   const persistWorkspace = useCallback(
     (
@@ -548,8 +553,51 @@ export function AllocationProvider({ children }: { children: React.ReactNode }) 
 
   const refreshCallLogs = useCallback(async () => {
     const logs = await fetchCallLogsApi();
+    confirmedCountRef.current = logs.filter((c) => c.status === 'confirmed').length;
     setCallLogs(logs);
   }, []);
+
+  const syncTelegramAndRefresh = useCallback(async () => {
+    const syncRes = await syncTelegramApi();
+    if (syncRes && (syncRes.processed > 0 || syncRes.confirmed > 0 || syncRes.declined > 0)) {
+      await Promise.all([refreshCallLogs(), refreshFromBackend()]);
+    }
+    return {
+      processed: syncRes?.processed ?? 0,
+      confirmed: syncRes?.confirmed ?? 0,
+      declined: syncRes?.declined ?? 0,
+    };
+  }, [refreshCallLogs, refreshFromBackend]);
+
+  const hasPendingCalls = callLogs.some((c) => c.status === 'ringing' || c.status === 'dialing');
+
+  useEffect(() => {
+    if (!backendConnected || !providerStatus?.telegram_configured || !hasPendingCalls) return;
+    let active = true;
+    let inFlight = false;
+    const timer = window.setInterval(async () => {
+      if (!active || inFlight) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      inFlight = true;
+      try {
+        const latest = await fetchCallLogsApi();
+        if (!active) return;
+        const nextConfirmed = latest.filter((c) => c.status === 'confirmed').length;
+        const shouldRefresh = nextConfirmed > confirmedCountRef.current;
+        confirmedCountRef.current = nextConfirmed;
+        setCallLogs(latest);
+        if (shouldRefresh) {
+          void refreshFromBackend();
+        }
+      } finally {
+        inFlight = false;
+      }
+    }, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [backendConnected, providerStatus?.telegram_configured, hasPendingCalls, refreshFromBackend]);
 
   const dispatchPriorityCalls = useCallback(
     async (opts?: {
@@ -557,6 +605,7 @@ export function AllocationProvider({ children }: { children: React.ReactNode }) 
       disaster_name?: string;
       include_partial?: boolean;
       task_ids?: string[];
+      provider?: CallingProviderOption;
     }): Promise<CallDispatchResponse | ApiError> => {
       setIsCalling(true);
       setCallingProgress(10);
@@ -569,6 +618,7 @@ export function AllocationProvider({ children }: { children: React.ReactNode }) 
             include_partial: opts?.include_partial ?? true,
             task_ids: opts?.task_ids ?? null,
             use_ai_script: scoringSettings.use_llm_reasoning,
+            provider: opts?.provider ?? 'auto',
           },
           (evt) => {
             if (evt.type === 'stage') {
@@ -665,6 +715,7 @@ export function AllocationProvider({ children }: { children: React.ReactNode }) 
         acknowledgeCallById,
         clearCallHistory,
         refreshCallLogs,
+        syncTelegramAndRefresh,
       }}
     >
       {children}

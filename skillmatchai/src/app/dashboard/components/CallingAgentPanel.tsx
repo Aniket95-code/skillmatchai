@@ -18,7 +18,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAllocation } from '@/lib/AllocationContext';
-import { CallLogItem, DisasterSeverity, TelegramStatus, fetchTelegramStatusApi } from '@/lib/api';
+import {
+  CallLogItem,
+  CallingProviderOption,
+  DisasterSeverity,
+  TelegramStatus,
+  fetchTelegramStatusApi,
+} from '@/lib/api';
 
 const SEVERITY_OPTIONS: {
   value: DisasterSeverity;
@@ -88,6 +94,7 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
     acknowledgeCallById,
     clearCallHistory,
     providerStatus,
+    syncTelegramAndRefresh,
   } = useAllocation();
 
   const [severity, setSeverity] = useState<DisasterSeverity>(
@@ -96,19 +103,25 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
   const [disasterName, setDisasterName] = useState<string>(
     scoringSettings.disaster_name ?? 'Regional Emergency Response'
   );
+  const [channel, setChannel] = useState<CallingProviderOption>('auto');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [tgStatus, setTgStatus] = useState<TelegramStatus | null>(null);
   const [checkingTg, setCheckingTg] = useState(false);
 
   const checkTelegram = async () => {
     setCheckingTg(true);
+    const syncRes = await syncTelegramAndRefresh();
     const status = await fetchTelegramStatusApi();
     setTgStatus(status);
     setCheckingTg(false);
     if (status) {
       if (status.chat_ready) {
+        const extra =
+          syncRes.confirmed > 0 || syncRes.declined > 0
+            ? ` · Synced ${syncRes.confirmed} confirmed, ${syncRes.declined} declined`
+            : '';
         toast.success(`Telegram bot ready (@${status.bot_username ?? 'Skill_matchh_bot'})`, {
-          description: status.message,
+          description: `${status.message}${extra}`,
         });
       } else {
         toast.warning('Telegram chat not connected yet', { description: status.message });
@@ -135,6 +148,7 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
     const res = await dispatchPriorityCalls({
       disaster_severity: severity,
       disaster_name: disasterName.trim() || 'Emergency Response',
+      provider: channel,
     });
     if ('error' in res) {
       toast.error('Calling Agent failed', { description: res.message });
@@ -269,7 +283,7 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
 
       {/* Controls */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-4">
-        <div className="md:col-span-5">
+        <div className="md:col-span-4">
           <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
             Disaster / Incident Name
           </label>
@@ -281,7 +295,7 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
             className="w-full px-3 py-2 rounded-lg text-xs bg-navy-950 border border-slate-700 text-white outline-none focus:border-rose-500"
           />
         </div>
-        <div className="md:col-span-4">
+        <div className="md:col-span-3">
           <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
             Disaster Severity Level
           </label>
@@ -296,6 +310,27 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
                 {opt.label}
               </option>
             ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+            Alert Channel
+          </label>
+          <select
+            aria-label="Alert Channel"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as CallingProviderOption)}
+            className="w-full px-3 py-2 rounded-lg text-xs bg-navy-950 border border-slate-700 text-white outline-none focus:border-rose-500"
+          >
+            <option value="auto">Auto (Best Live)</option>
+            {providerStatus?.telegram_configured && (
+              <option value="telegram-bot">Telegram Bot</option>
+            )}
+            {providerStatus?.twilio_configured && (
+              <option value="twilio-voice">Twilio Voice</option>
+            )}
+            {providerStatus?.bland_configured && <option value="bland-ai">Bland AI</option>}
+            <option value="ai-voice-simulator">Voice Simulator</option>
           </select>
         </div>
         <div className="md:col-span-3 flex items-end">
@@ -324,46 +359,44 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
         </div>
       )}
 
-      {providerStatus?.telegram_configured &&
-        !providerStatus?.twilio_configured &&
-        !providerStatus?.bland_configured && (
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg mb-4 border text-xs ${
-              tgStatus?.chat_ready
-                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Send size={13} className="shrink-0" />
-              <span className="truncate">
-                {tgStatus?.chat_ready
-                  ? `Telegram connected (@${tgStatus.bot_username ?? 'Skill_matchh_bot'} · chat ${tgStatus.chat_id})`
-                  : (tgStatus?.message ??
-                    'Telegram Bot active: open t.me/Skill_matchh_bot and tap Start (/start) before dispatching.')}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <a
-                href={`https://t.me/${tgStatus?.bot_username ?? 'Skill_matchh_bot'}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white"
-              >
-                Open Bot <ExternalLink size={11} />
-              </a>
-              <button
-                type="button"
-                onClick={() => void checkTelegram()}
-                disabled={checkingTg}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white disabled:opacity-50"
-              >
-                <RefreshCw size={11} className={checkingTg ? 'animate-spin' : ''} />
-                Verify Chat
-              </button>
-            </div>
+      {providerStatus?.telegram_configured && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg mb-4 border text-xs ${
+            tgStatus?.chat_ready
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+              : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Send size={13} className="shrink-0" />
+            <span className="truncate">
+              {tgStatus?.chat_ready
+                ? `Telegram connected (@${tgStatus.bot_username ?? 'Skill_matchh_bot'} · ${tgStatus.linked_count ?? 1} linked · default ${tgStatus.chat_id})`
+                : (tgStatus?.message ??
+                  'Telegram Bot active: open t.me/Skill_matchh_bot and tap Start (/start) before dispatching.')}
+            </span>
           </div>
-        )}
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={`https://t.me/${tgStatus?.bot_username ?? 'Skill_matchh_bot'}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white"
+            >
+              Open Bot <ExternalLink size={11} />
+            </a>
+            <button
+              type="button"
+              onClick={() => void checkTelegram()}
+              disabled={checkingTg}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw size={11} className={checkingTg ? 'animate-spin' : ''} />
+              Sync &amp; Verify Chat
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Priority Call Queue */}
       {displayedLogs.length === 0 ? (

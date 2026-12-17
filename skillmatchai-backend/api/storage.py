@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,6 +95,15 @@ def init_db() -> None:
                 status TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 data_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS telegram_links (
+                chat_id TEXT PRIMARY KEY,
+                volunteer_id TEXT,
+                phone_digits TEXT,
+                username TEXT,
+                display_name TEXT,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
             );
             """
         )
@@ -429,4 +439,137 @@ def update_call_log(item: CallLogItem) -> CallLogItem:
 def clear_call_logs() -> None:
     with _get_conn() as conn:
         conn.execute("DELETE FROM call_logs")
+
+
+# ── Telegram Bot Chat Links & Offset State ───────────────────────────────────
+
+
+def normalize_phone_digits(phone: str | None) -> str:
+    if not phone:
+        return ""
+    return re.sub(r"\D", "", phone)
+
+
+def _phones_match(digits_a: str, digits_b: str) -> bool:
+    if not digits_a or not digits_b:
+        return False
+    if digits_a == digits_b:
+        return True
+    return len(digits_a) >= 10 and len(digits_b) >= 10 and digits_a[-10:] == digits_b[-10:]
+
+
+def upsert_telegram_link(
+    chat_id: str,
+    volunteer_id: str | None = None,
+    phone_digits: str | None = None,
+    username: str | None = None,
+    display_name: str | None = None,
+    is_default: bool = False,
+) -> dict[str, Any]:
+    now = _utc_now()
+    clean_chat = str(chat_id).strip()
+    clean_digits = normalize_phone_digits(phone_digits) if phone_digits else None
+    clean_user = username.lstrip("@").strip().lower() if username else None
+    clean_name = display_name.strip() if display_name else None
+
+    with _get_conn() as conn:
+        existing = conn.execute(
+            "SELECT * FROM telegram_links WHERE chat_id = ?", (clean_chat,)
+        ).fetchone()
+        has_default = conn.execute(
+            "SELECT 1 FROM telegram_links WHERE is_default = 1 LIMIT 1"
+        ).fetchone()
+
+        eff_vol = volunteer_id if volunteer_id is not None else (existing["volunteer_id"] if existing else None)
+        eff_digits = clean_digits if clean_digits is not None else (existing["phone_digits"] if existing else None)
+        eff_user = clean_user if clean_user is not None else (existing["username"] if existing else None)
+        eff_name = clean_name if clean_name is not None else (existing["display_name"] if existing else None)
+        eff_default = 1 if (is_default or (existing and existing["is_default"]) or not has_default) else 0
+
+        if is_default:
+            conn.execute("UPDATE telegram_links SET is_default = 0 WHERE chat_id != ?", (clean_chat,))
+
+        conn.execute(
+            """
+            INSERT INTO telegram_links (
+                chat_id, volunteer_id, phone_digits, username, display_name, is_default, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                volunteer_id=excluded.volunteer_id,
+                phone_digits=excluded.phone_digits,
+                username=excluded.username,
+                display_name=excluded.display_name,
+                is_default=excluded.is_default,
+                updated_at=excluded.updated_at
+            """,
+            (clean_chat, eff_vol, eff_digits, eff_user, eff_name, eff_default, now),
+        )
+        row = conn.execute(
+            "SELECT * FROM telegram_links WHERE chat_id = ?", (clean_chat,)
+        ).fetchone()
+    return dict(row) if row else {"chat_id": clean_chat}
+
+
+def list_telegram_links() -> list[dict[str, Any]]:
+    with _get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM telegram_links ORDER BY is_default DESC, updated_at DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def find_chat_id_for_volunteer(volunteer: Volunteer) -> str | None:
+    links = list_telegram_links()
+    if not links:
+        return None
+    for row in links:
+        if row.get("volunteer_id") and row["volunteer_id"] == volunteer.id:
+            return str(row["chat_id"])
+    vol_digits = normalize_phone_digits(volunteer.phone_number)
+    if vol_digits:
+        for row in links:
+            if _phones_match(vol_digits, str(row.get("phone_digits") or "")):
+                return str(row["chat_id"])
+    vol_name = (volunteer.name or "").strip().lower()
+    if vol_name:
+        for row in links:
+            row_name = str(row.get("display_name") or "").strip().lower()
+            if row_name and row_name == vol_name:
+                return str(row["chat_id"])
+    return None
+
+
+def get_default_telegram_chat_id() -> str | None:
+    with _get_conn() as conn:
+        row = conn.execute(
+            "SELECT chat_id FROM telegram_links ORDER BY is_default DESC, updated_at DESC LIMIT 1"
+        ).fetchone()
+    return str(row["chat_id"]) if row else None
+
+
+def get_telegram_offset() -> int:
+    with _get_conn() as conn:
+        row = conn.execute(
+            "SELECT data_json FROM app_settings WHERE key = 'telegram_offset'"
+        ).fetchone()
+    if not row:
+        return 0
+    try:
+        return int(json.loads(row["data_json"]).get("offset", 0))
+    except Exception:
+        return 0
+
+
+def set_telegram_offset(offset: int) -> None:
+    now = _utc_now()
+    payload = json.dumps({"offset": max(0, int(offset))})
+    with _get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO app_settings (key, data_json, updated_at) VALUES ('telegram_offset', ?, ?)
+            ON CONFLICT(key) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at
+            """,
+            (payload, now),
+        )
+
 

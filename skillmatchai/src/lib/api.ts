@@ -153,6 +153,9 @@ export interface CallLogItem {
   updated_at: string;
 }
 
+export type CallingProviderOption =
+  'auto' | 'twilio-voice' | 'bland-ai' | 'telegram-bot' | 'ai-voice-simulator';
+
 export interface CallDispatchRequest {
   run_id?: string | null;
   disaster_severity: DisasterSeverity;
@@ -160,6 +163,7 @@ export interface CallDispatchRequest {
   include_partial?: boolean;
   task_ids?: string[] | null;
   use_ai_script?: boolean;
+  provider?: CallingProviderOption;
 }
 
 export interface CallDispatchResponse {
@@ -627,7 +631,19 @@ export interface TelegramStatus {
   bot_username: string | null;
   chat_ready: boolean;
   chat_id: string | null;
+  linked_count?: number;
   message: string;
+}
+
+export interface TelegramSyncResponse {
+  processed: number;
+  confirmed: number;
+  declined: number;
+  linked: number;
+  configured: boolean;
+  chat_ready?: boolean;
+  chat_id?: string | null;
+  linked_count?: number;
 }
 
 export async function fetchTelegramStatusApi(): Promise<TelegramStatus | null> {
@@ -637,6 +653,19 @@ export async function fetchTelegramStatusApi(): Promise<TelegramStatus | null> {
     });
     if (!res.ok) return null;
     return (await res.json()) as TelegramStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncTelegramApi(): Promise<TelegramSyncResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/calling-agent/telegram-sync`, {
+      method: 'POST',
+      headers: buildHeaders(),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as TelegramSyncResponse;
   } catch {
     return null;
   }
