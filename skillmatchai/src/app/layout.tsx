@@ -9,9 +9,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'SkillMatch AI — Volunteer Allocation Platform',
+  title: 'SkillMatch Dispatch — Real-Time Emergency Responder Allocation',
   description:
-    'AI-powered volunteer-to-task matching for NGOs using semantic embeddings and optimal linear assignment.',
+    'AI-powered disaster responder matching and priority dispatch using semantic embeddings and optimal linear assignment.',
   icons: {
     icon: [{ url: '/favicon.ico', type: 'image/x-icon' }],
   },

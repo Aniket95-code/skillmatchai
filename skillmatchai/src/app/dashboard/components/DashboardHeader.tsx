@@ -27,79 +27,56 @@ export default function DashboardHeader() {
   } = useAllocation();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div className="flex flex-wrap items-end justify-between gap-4 mb-6 pb-5 border-b border-navy-600">
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <div
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-navy-800 border border-navy-600 mb-2.5">
+          <span
             className={`w-2 h-2 rounded-full ${
-              backendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+              backendConnected ? 'bg-red-500 animate-pulse' : 'bg-amber-400'
             }`}
           />
-          <span
-            className="text-xs font-mono font-medium uppercase tracking-wider"
-            style={{ color: 'hsl(160 84% 39%)' }}
-          >
+          <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-300">
             {scoringSettings.campaign_name}
           </span>
         </div>
-        <h1 className="text-2xl font-semibold text-white tracking-tight">Allocation Dashboard</h1>
-        <p className="text-sm mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
-          Semantic embeddings + Hungarian bipartite assignment + AI reasoning
+        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          Instant<span className="text-red-500">.Dispatch</span> Command
+        </h1>
+        <p className="text-sm mt-1 text-slate-400">
+          Real-time disaster responder matching · Bipartite optimal assignment · Priority alerting
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Link
           href="/history"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-800 transition-colors"
-          style={{
-            background: 'hsl(217 30% 11%)',
-            border: '1px solid hsl(217 25% 18%)',
-            color: 'hsl(215 20% 70%)',
-          }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-navy-800 border border-navy-600 text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
         >
-          <History size={12} className="text-emerald-400" />
+          <History size={12} className="text-red-400" />
           <span>History ({sessionHistory.length})</span>
         </Link>
         {lockedAssignments.length > 0 && (
-          <div
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
-            style={{
-              background: 'hsl(217 91% 60% / 0.1)',
-              border: '1px solid hsl(217 91% 60% / 0.3)',
-              color: 'hsl(217 91% 65%)',
-            }}
-          >
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-500/10 border border-blue-500/30 text-blue-300">
             <Lock size={12} />
             <span>{lockedAssignments.length} locked</span>
           </div>
         )}
-        <div
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
-          style={{
-            background: 'hsl(217 30% 11%)',
-            border: '1px solid hsl(217 25% 18%)',
-            color: 'hsl(215 20% 55%)',
-          }}
-        >
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-navy-800 border border-navy-600 text-slate-400">
           <RefreshCw size={12} />
           <span>{formatRelativeOrIso(lastRunTimestamp)}</span>
         </div>
         <div
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-          style={{
-            background: backendConnected ? 'hsl(160 84% 39% / 0.1)' : 'hsl(38 92% 50% / 0.1)',
-            border: backendConnected
-              ? '1px solid hsl(160 84% 39% / 0.3)'
-              : '1px solid hsl(38 92% 50% / 0.3)',
-            color: backendConnected ? 'hsl(160 84% 39%)' : 'hsl(38 92% 55%)',
-          }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+            backendConnected
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+          }`}
         >
           <Zap size={12} />
           <span>
             {diagnostics
               ? `${diagnostics.elapsed_ms}ms · ${diagnostics.reasoning_provider}`
               : backendConnected
-                ? 'Engine Ready'
+                ? 'LIVE · Engine Ready'
                 : 'Backend Offline'}
           </span>
         </div>

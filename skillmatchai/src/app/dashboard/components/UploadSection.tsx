@@ -385,8 +385,8 @@ export default function UploadSection() {
       status: 'success',
     });
     setEngineComplete(false);
-    toast.success('Sample NGO dataset loaded', {
-      description: `${loaded.volunteers.length} volunteers and ${loaded.tasks.length} tasks ready.`,
+    toast.success('Sample Disaster Roster loaded', {
+      description: `${loaded.volunteers.length} responders and ${loaded.tasks.length} emergency tasks ready.`,
     });
   };
 
@@ -418,30 +418,27 @@ export default function UploadSection() {
   }
 
   return (
-    <div
-      className="rounded-xl p-5 mb-6"
-      style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-    >
+    <div className="command-card p-5 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-sm font-semibold text-white">Data Ingestion</h2>
-          <p className="text-xs mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
-            Add a single volunteer &amp; task right here or upload bulk CSV / JSON files
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">
+              01 · Roster &amp; Incident Intake
+            </span>
+            <h2 className="text-sm font-semibold text-white">Responder &amp; Task Ingestion</h2>
+          </div>
+          <p className="text-xs mt-1 text-slate-400">
+            Add a single responder &amp; emergency task or upload bulk CSV / JSON rosters
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Input mode toggle */}
-          <div
-            className="flex items-center p-0.5 rounded-lg"
-            style={{ background: 'hsl(222 47% 8%)', border: '1px solid hsl(217 25% 20%)' }}
-          >
+          <div className="flex items-center p-0.5 rounded-lg bg-navy-900 border border-navy-600">
             <button
               type="button"
               onClick={() => setInputMode('single')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                inputMode === 'single'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-white'
+                inputMode === 'single' ? 'bg-red-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               Single Entry
@@ -450,9 +447,7 @@ export default function UploadSection() {
               type="button"
               onClick={() => setInputMode('bulk')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                inputMode === 'bulk'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-white'
+                inputMode === 'bulk' ? 'bg-red-600 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
               Bulk CSV / JSON
@@ -462,14 +457,9 @@ export default function UploadSection() {
           <button
             type="button"
             onClick={handleLoadSample}
-            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors hover:bg-slate-800"
-            style={{
-              background: 'hsl(217 25% 15%)',
-              border: '1px solid hsl(217 25% 22%)',
-              color: 'hsl(215 20% 75%)',
-            }}
+            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-navy-700 border border-navy-600 text-slate-200 hover:border-slate-500 transition-colors"
           >
-            <Database size={12} className="text-emerald-400" />
+            <Database size={12} className="text-red-400" />
             Load Sample
           </button>
 
@@ -740,8 +730,8 @@ export default function UploadSection() {
           disabled={!canRun}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
             canRun
-              ? 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 shadow-lg shadow-emerald-900/40'
-              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+              ? 'btn-emergency active:scale-95'
+              : 'bg-navy-700 border border-navy-600 text-slate-500 cursor-not-allowed'
           }`}
         >
           <Play size={14} />

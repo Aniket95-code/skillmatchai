@@ -2,33 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @layer base {
   :root {
-    --background: 215 28% 9%;
-    --card: 217 30% 11%;
-    --card-elevated: 218 28% 14%;
-    --border: 217 25% 18%;
-    --primary: 160 84% 39%;
+    --background: 228 22% 5%;
+    --card: 225 20% 8%;
+    --card-elevated: 226 20% 11%;
+    --border: 226 19% 17%;
+    --primary: 0 84% 55%;
     --primary-foreground: 0 0% 100%;
-    --muted: 215 20% 45%;
-    --muted-foreground: 215 15% 60%;
-    --text-primary: 210 40% 95%;
-    --text-secondary: 215 20% 65%;
+    --muted: 220 14% 46%;
+    --muted-foreground: 220 14% 62%;
+    --text-primary: 210 30% 96%;
+    --text-secondary: 220 14% 65%;
+    --crimson: 0 84% 55%;
     --emerald: 160 84% 39%;
     --amber: 38 92% 50%;
-    --rose: 0 72% 51%;
-    --navy-deep: 222 47% 8%;
+    --rose: 0 84% 58%;
+    --navy-deep: 228 26% 4%;
   }
 
   html {
     font-family: 'DM Sans', system-ui, sans-serif;
+    color-scheme: dark;
   }
 
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--text-primary));
+    -webkit-font-smoothing: antialiased;
   }
 
   * {
@@ -40,7 +43,7 @@
     height: 5px;
   }
   ::-webkit-scrollbar-track {
-    background: hsl(var(--card));
+    background: hsl(var(--background));
   }
   ::-webkit-scrollbar-thumb {
     background: hsl(var(--border));
@@ -58,6 +61,20 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+  .command-grid-bg {
+    background-color: #0a0b0f;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(220, 38, 38, 0.08), transparent 65%),
+      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 100% 100%, 32px 32px, 32px 32px;
+  }
+  .command-card {
+    background-color: #101218;
+    border: 1px solid #222634;
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  }
   .card-base {
     background-color: hsl(var(--card));
     border: 1px solid hsl(var(--border));
@@ -67,6 +84,15 @@
     background-color: hsl(var(--card-elevated));
     border: 1px solid hsl(var(--border));
     border-radius: 12px;
+  }
+  .btn-emergency {
+    background-color: #dc2626;
+    color: #ffffff;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    box-shadow: 0 8px 20px -6px rgba(220, 38, 38, 0.45);
+  }
+  .btn-emergency:hover:not(:disabled) {
+    background-color: #ef4444;
   }
   .text-primary-color {
     color: hsl(var(--text-primary));
@@ -87,7 +113,7 @@
 
 @keyframes terminalBlink {
   0%,
-  100% {
+  90% {
     opacity: 1;
   }
   50% {
@@ -98,7 +124,7 @@
   display: inline-block;
   width: 8px;
   height: 14px;
-  background-color: hsl(var(--emerald));
+  background-color: #ef4444;
   animation: terminalBlink 1s step-end infinite;
   vertical-align: middle;
   margin-left: 2px;

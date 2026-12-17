@@ -18,44 +18,48 @@ type KPICardData = {
   alert?: boolean;
 };
 
-function KPICard({ card }: { card: KPICardData }) {
+function KPICard({ card, index }: { card: KPICardData; index: number }) {
   const Icon = card.icon;
   return (
     <div
-      className="rounded-xl p-5 flex flex-col justify-between transition-all duration-200 hover:scale-[1.01]"
+      className="command-card p-5 flex flex-col justify-between transition-all duration-200 hover:border-slate-600"
       style={{
         background: card.alert
-          ? 'hsl(38 92% 50% / 0.05)'
+          ? 'linear-gradient(180deg, rgba(220, 38, 38, 0.08) 0%, #101218 100%)'
           : card.highlight
-            ? 'hsl(160 84% 39% / 0.05)'
-            : 'hsl(217 30% 11%)',
-        border: card.alert
-          ? '1px solid hsl(38 92% 50% / 0.3)'
+            ? 'linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, #101218 100%)'
+            : '#101218',
+        borderColor: card.alert
+          ? 'rgba(239, 68, 68, 0.35)'
           : card.highlight
-            ? '1px solid hsl(160 84% 39% / 0.3)'
-            : '1px solid hsl(217 25% 18%)',
-        minHeight: '130px',
+            ? 'rgba(16, 185, 129, 0.3)'
+            : '#222634',
+        minHeight: '134px',
       }}
     >
       <div className="flex items-start justify-between mb-3">
-        <p
-          className="text-xs font-medium uppercase tracking-widest"
-          style={{ color: 'hsl(215 20% 50%)' }}
-        >
-          {card.label}
-        </p>
-        <div className={`p-2 rounded-lg ${card.iconBg}`}>
+        <div>
+          <span className="text-[10px] font-mono font-semibold text-red-400 mr-1.5">
+            0{index + 1}
+          </span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            {card.label}
+          </span>
+        </div>
+        <div className={`p-2 rounded-lg border border-white/5 ${card.iconBg}`}>
           <Icon size={15} className={card.iconColor} />
         </div>
       </div>
       <div>
-        <p className="text-3xl font-bold tabular-nums text-white leading-none mb-1">{card.value}</p>
-        <p className="text-xs mb-2" style={{ color: 'hsl(215 20% 50%)' }}>
-          {card.sub}
+        <p className="text-3xl font-bold tabular-nums text-white leading-none mb-1.5">
+          {card.value}
         </p>
+        <p className="text-xs mb-2 text-slate-400">{card.sub}</p>
         <span
-          className={`text-xs font-medium ${
-            card.trendPositive ? 'text-emerald-400' : 'text-amber-400'
+          className={`inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+            card.trendPositive
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+              : 'bg-red-500/10 border-red-500/25 text-red-400'
           }`}
         >
           {card.trend}
@@ -151,8 +155,8 @@ export default function KPIBentoGrid() {
   return (
     <div className="mb-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-        {KPI_CARDS.map((card) => (
-          <KPICard key={card.id} card={card} />
+        {KPI_CARDS.map((card, index) => (
+          <KPICard key={card.id} card={card} index={index} />
         ))}
       </div>
       <ConfidenceChart />

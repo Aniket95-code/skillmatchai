@@ -114,8 +114,8 @@ async def _generate_ai_voice_scripts(
     severity: DisasterSeverity,
     client: httpx.AsyncClient,
 ) -> dict[str, str]:
-    """Optionally upgrades scripts via Gemini without sending volunteer phone/name PII."""
-    if not candidates or not settings.gemini_api_key:
+    """Optionally upgrades scripts via Gemini (or local Ollama backup) without sending PII."""
+    if not candidates:
         return {}
 
     payload = {
@@ -132,32 +132,69 @@ async def _generate_ai_voice_scripts(
             for alloc, task, _vol in candidates[:20]
         ],
     }
-    headers = {
-        "x-goog-api-key": settings.gemini_api_key,
-        "Api-Revision": "2026-05-20",
-        "Content-Type": "application/json",
-    }
-    body = {
-        "model": settings.gemini_model,
-        "system_instruction": SCRIPT_SYSTEM_INSTRUCTION,
-        "input": json.dumps(payload, ensure_ascii=False),
-        "generation_config": {"thinking_level": "low", "max_output_tokens": 32768},
-        "response_format": SCRIPT_JSON_SCHEMA,
-        "store": False,
-    }
-    data = await _post_with_retries(client, GEMINI_INTERACTIONS_URL, headers, body, "Gemini-Voice")
-    if not data:
-        return {}
-    try:
-        raw_text = _extract_interactions_text(data)
-        parsed = _sanitize_json_object(raw_text)
-        return {
-            item["task_id"]: item["script"].strip()
-            for item in parsed.get("scripts", [])
-            if item.get("task_id") and item.get("script")
+
+    if settings.gemini_api_key:
+        headers = {
+            "x-goog-api-key": settings.gemini_api_key,
+            "Api-Revision": "2026-05-20",
+            "Content-Type": "application/json",
         }
-    except Exception:
-        return {}
+        body = {
+            "model": settings.gemini_model,
+            "system_instruction": SCRIPT_SYSTEM_INSTRUCTION,
+            "input": json.dumps(payload, ensure_ascii=False),
+            "generation_config": {"thinking_level": "low", "max_output_tokens": 32768},
+            "response_format": SCRIPT_JSON_SCHEMA,
+            "store": False,
+        }
+        data = await _post_with_retries(client, GEMINI_INTERACTIONS_URL, headers, body, "Gemini-Voice")
+        if data:
+            try:
+                raw_text = _extract_interactions_text(data)
+                parsed = _sanitize_json_object(raw_text)
+                scripts = {
+                    item["task_id"]: item["script"].strip()
+                    for item in parsed.get("scripts", [])
+                    if item.get("task_id") and item.get("script")
+                }
+                if scripts:
+                    return scripts
+            except Exception:
+                pass
+
+    if settings.ollama_base_url and settings.ollama_model:
+        ollama_url = f"{settings.ollama_base_url.rstrip('/')}/api/chat"
+        ollama_body = {
+            "model": settings.ollama_model,
+            "messages": [
+                {"role": "system", "content": SCRIPT_SYSTEM_INSTRUCTION},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0.2},
+        }
+        data = await _post_with_retries(
+            client,
+            ollama_url,
+            {"Content-Type": "application/json"},
+            ollama_body,
+            "Ollama-Voice",
+            max_attempts_override=1,
+        )
+        if data:
+            try:
+                raw_text = (data.get("message") or {}).get("content", "")
+                parsed = _sanitize_json_object(raw_text)
+                return {
+                    item["task_id"]: item["script"].strip()
+                    for item in parsed.get("scripts", [])
+                    if item.get("task_id") and item.get("script")
+                }
+            except Exception:
+                return {}
+
+    return {}
 
 
 def build_twiml_response(script: str, gather_action_url: str | None = None) -> str:
@@ -189,7 +226,13 @@ async def _place_twilio_call(
 ) -> tuple[CallStatus, str | None, str | None]:
     """Places a live Twilio Voice call via REST API; returns (status, sid, error_detail)."""
     sid = settings.twilio_account_sid.strip()
-    token = settings.twilio_auth_token.strip()
+    api_key_sid = settings.twilio_api_key_sid.strip()
+    api_key_secret = settings.twilio_api_key_secret.strip()
+    auth_pair = (
+        (api_key_sid, api_key_secret)
+        if (api_key_sid and api_key_secret)
+        else (sid, settings.twilio_auth_token.strip())
+    )
     from_number = settings.twilio_from_number.strip()
 
     gather_url = (
@@ -203,7 +246,7 @@ async def _place_twilio_call(
     try:
         resp = await client.post(
             url,
-            auth=(sid, token),
+            auth=auth_pair,
             data={"To": to_number, "From": from_number, "Twiml": twiml},
         )
         if resp.status_code >= 400:
@@ -251,6 +294,94 @@ async def _place_bland_call(
             return "failed", None, f"Bland HTTP {resp.status_code}: {resp.text[:200]}"
         payload = resp.json()
         return "dialing", payload.get("call_id"), None
+    except Exception as exc:
+        return "failed", None, str(exc)
+
+
+_cached_telegram_chat: tuple[str, str] | None = None
+
+
+async def _resolve_telegram_chat_id(
+    token: str, client: httpx.AsyncClient
+) -> str | None:
+    """Uses TELEGRAM_DEFAULT_CHAT_ID or auto-discovers the latest chat_id via Bot API getUpdates."""
+    global _cached_telegram_chat
+    configured = settings.telegram_default_chat_id.strip()
+    if configured:
+        return configured
+    if _cached_telegram_chat and _cached_telegram_chat[0] == token:
+        return _cached_telegram_chat[1]
+
+    try:
+        resp = await client.get(
+            f"https://api.telegram.org/bot{token}/getUpdates",
+            params={"limit": 20},
+        )
+        if resp.status_code < 400:
+            updates = (resp.json() or {}).get("result") or []
+            for upd in reversed(updates):
+                chat = (
+                    (upd.get("message") or {}).get("chat")
+                    or (upd.get("my_chat_member") or {}).get("chat")
+                    or ((upd.get("callback_query") or {}).get("message") or {}).get("chat")
+                )
+                if chat and chat.get("id") is not None:
+                    chat_id = str(chat["id"])
+                    _cached_telegram_chat = (token, chat_id)
+                    return chat_id
+    except Exception:
+        pass
+    return None
+
+
+async def _send_telegram_alert(
+    volunteer: Volunteer,
+    task: Task,
+    disaster_name: str,
+    severity: DisasterSeverity,
+    script: str,
+    call_id: str,
+    client: httpx.AsyncClient,
+) -> tuple[CallStatus, str | None, str | None]:
+    """Sends an immediate emergency dispatch alert via Telegram Bot API with inline Confirm/Decline buttons."""
+    token = settings.telegram_bot_token.strip()
+    chat_id = await _resolve_telegram_chat_id(token, client)
+    if not chat_id:
+        return (
+            "failed",
+            None,
+            "No Telegram chat_id found. Open t.me/Skill_matchh_bot and tap Start (/start), or set TELEGRAM_DEFAULT_CHAT_ID in .env.",
+        )
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    loc_line = f"\nLocation: {task.location}" if task.location else ""
+    phone_line = f"\nPhone: {volunteer.phone_number}" if volunteer.phone_number else ""
+    text = (
+        f"[{severity.upper()} DISASTER DISPATCH] {disaster_name}\n"
+        f"Responder: {volunteer.name}{phone_line}\n"
+        f"Task: {task.title} ({task.urgency_level} urgency){loc_line}\n\n"
+        f"{script}"
+    )
+    body = {
+        "chat_id": chat_id,
+        "text": text,
+        "reply_markup": {
+            "inline_keyboard": [
+                [
+                    {"text": "Confirm Deployment", "callback_data": f"confirm:{call_id}"},
+                    {"text": "Unavailable", "callback_data": f"decline:{call_id}"},
+                ]
+            ]
+        },
+    }
+    try:
+        resp = await client.post(url, json=body)
+        if resp.status_code >= 400:
+            return "failed", None, f"Telegram HTTP {resp.status_code}: {resp.text[:200]}"
+        payload = resp.json()
+        if not payload.get("ok"):
+            return "failed", None, f"Telegram API error: {payload.get('description', 'unknown')}"
+        msg_id = (payload.get("result") or {}).get("message_id")
+        return "ringing", f"tg-{msg_id}" if msg_id is not None else "tg-sent", None
     except Exception as exc:
         return "failed", None, str(exc)
 
@@ -328,7 +459,7 @@ def _prepare_priority_candidates(
         )
 
         skip_status: CallStatus | None = None
-        if not vol.phone_number:
+        if not vol.phone_number and not settings.telegram_configured():
             skip_status = "skipped_no_phone"
         elif task.urgency_level not in allowed_urgencies and selected_task_ids is None:
             skip_status = "skipped_threshold"
@@ -355,6 +486,8 @@ async def dispatch_priority_calls(
         provider = "twilio-voice"
     elif settings.bland_configured():
         provider = "bland-ai"
+    elif settings.telegram_configured():
+        provider = "telegram-bot"
     else:
         provider = "ai-voice-simulator"
 
@@ -400,6 +533,12 @@ async def dispatch_priority_calls(
             elif settings.bland_configured() and vol.phone_number:
                 status, ext_sid, err_detail = await _place_bland_call(
                     vol.phone_number, script, call_id, client
+                )
+                if status != "failed":
+                    dispatched_count += 1
+            elif settings.telegram_configured():
+                status, ext_sid, err_detail = await _send_telegram_alert(
+                    vol, task, req.disaster_name, req.disaster_severity, script, call_id, client
                 )
                 if status != "failed":
                     dispatched_count += 1

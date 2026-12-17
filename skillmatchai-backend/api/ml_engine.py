@@ -18,41 +18,43 @@ from .schemas import LockedAssignment, ScoringSettings, Task, Volunteer
 logger = logging.getLogger("skillmatch.ml")
 
 # Domain taxonomy clusters used to normalize synonyms and bolster semantic similarity
-# when exact wording differs (e.g., "Software Engineering" <-> "Python").
+# across disaster-response and emergency deployment specialties.
 SKILL_CLUSTERS: dict[str, set[str]] = {
-    "healthcare": {
-        "medical", "medicine", "healthcare", "public health", "pediatrics", "nutrition",
-        "nursing", "first aid", "cpr", "triage", "clinical", "health", "dietitian",
-        "mental health", "psychology", "counseling", "crisis intervention", "cbt", "therapy",
+    "medical_triage": {
+        "emergency medicine", "medic", "medical", "medicine", "healthcare", "public health", "pediatrics",
+        "nursing", "first aid", "cpr", "triage", "trauma care", "paramedic", "emt",
+        "medical evacuation", "infectious disease control", "clinical", "field surgery",
     },
-    "technology": {
-        "python", "javascript", "typescript", "software engineering", "software", "coding",
-        "programming", "web development", "it support", "hardware", "windows", "linux",
-        "data science", "data analysis", "analytics", "sql", "machine learning", "ai", "excel",
+    "crisis_counseling": {
+        "mental health", "psychology", "counseling", "crisis intervention", "psychological first aid",
+        "trauma counseling", "cbt", "therapy",
     },
-    "legal": {
-        "law", "legal", "advocacy", "attorney", "compliance", "nonprofit compliance",
-        "documentation", "negotiation", "policy", "regulation", "contracts", "immigration",
+    "search_and_rescue": {
+        "urban search and rescue", "search and rescue", "rope rescue", "debris clearance",
+        "heavy machinery", "structural assessment", "swiftwater rescue", "diver", "diving",
+        "underwater rescue", "flood rescue", "water rescue", "k9", "rescue",
     },
-    "logistics": {
-        "logistics", "supply chain", "physical labor", "team coordination", "coordination",
-        "operations", "inventory", "distribution", "emergency", "disaster relief", "driving",
+    "emergency_comms": {
+        "satellite comms", "radio dispatch", "emergency power", "mesh networking",
+        "ham radio", "telecommunications", "communications", "dispatch",
     },
-    "finance": {
-        "accounting", "finance", "budgeting", "excel", "grant writing", "fundraising",
-        "auditing", "bookkeeping", "financial literacy", "economics",
+    "disaster_logistics": {
+        "logistics", "supply chain", "fleet dispatch", "team coordination", "coordination",
+        "operations", "inventory", "distribution", "emergency", "disaster relief",
+        "incident command", "resource allocation", "driving",
     },
-    "education": {
-        "teaching", "training", "workshop facilitation", "facilitation", "public speaking",
-        "communication", "coaching", "mentoring", "pedagogy", "literacy", "tutoring",
+    "structural_engineering": {
+        "structural inspection", "damage survey", "bridge assessment", "safety compliance",
+        "civil engineering", "structural", "electrical safety", "infrastructure",
     },
-    "social_services": {
-        "social work", "case management", "community outreach", "refugee support", "patience",
-        "communication", "arabic", "french", "spanish", "mandarin", "translation", "bilingual",
+    "shelter_evacuation": {
+        "shelter management", "shelter operations", "evacuation support", "crowd safety",
+        "case management", "social work", "arabic", "french", "spanish", "mandarin",
+        "translation", "bilingual",
     },
-    "environment": {
-        "environmental science", "environment", "gis", "data collection", "reporting",
-        "iso 14001", "sustainability", "sanitation", "water", "audit", "conservation",
+    "hazmat_water_sanitation": {
+        "water purification", "hazmat response", "hazmat", "sanitation", "gis mapping",
+        "environmental science", "water", "decontamination",
     },
 }
 

@@ -37,8 +37,12 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "api_auth_key", "")
     monkeypatch.setattr(settings, "twilio_account_sid", "")
     monkeypatch.setattr(settings, "twilio_auth_token", "")
+    monkeypatch.setattr(settings, "twilio_api_key_sid", "")
+    monkeypatch.setattr(settings, "twilio_api_key_secret", "")
     monkeypatch.setattr(settings, "twilio_from_number", "")
     monkeypatch.setattr(settings, "bland_api_key", "")
+    monkeypatch.setattr(settings, "telegram_bot_token", "")
+    monkeypatch.setattr(settings, "telegram_default_chat_id", "")
     monkeypatch.setattr(settings, "rate_limit_requests", 100)
     monkeypatch.setattr(settings, "base_retry_delay_seconds", 0.01)
     routes.clear_rate_limits()
@@ -304,8 +308,51 @@ async def test_gemini_reasoning_uses_header_and_hides_pii(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_gemini_retry_and_ollama_fallback(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "fake-gemini-key")
+    monkeypatch.setattr(settings, "ollama_base_url", "http://localhost:11434")
+    monkeypatch.setattr(settings, "ollama_model", "phi3:latest")
+    monkeypatch.setattr(settings, "groq_api_key", "")
+    monkeypatch.setattr(settings, "max_retries", 2)
+
+    calls: list[str] = []
+
+    async def fake_post(url: str, json: dict | None = None, headers: dict | None = None):
+        calls.append(url)
+        if "batchEmbedContents" in url:
+            return httpx.Response(503, json={"error": "busy"}, request=httpx.Request("POST", url))
+        if "generativelanguage.googleapis.com" in url:
+            return httpx.Response(429, json={"error": "rate limit"}, request=httpx.Request("POST", url))
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "role": "assistant",
+                    "content": '{"reasons": [{"task_id": "task-1", "allocation_reasoning": "Fallback Ollama phi3 explanation."}]}',
+                }
+            },
+            request=httpx.Request("POST", url),
+        )
+
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.post = AsyncMock(side_effect=fake_post)
+
+    req = AllocationRequest(
+        volunteers=[_sample_volunteers()[0]],
+        tasks=[_sample_tasks()[0]],
+    )
+    res = await run_allocation(req, http_client=mock_client)
+
+    assert res.diagnostics.embedding_provider == "local-semantic-projection-768"
+    assert res.diagnostics.reasoning_provider == "ollama/phi3:latest"
+    assert res.allocations[0].allocation_reasoning == "Fallback Ollama phi3 explanation."
+    assert any("11434/api/chat" in u for u in calls)
+
+
+@pytest.mark.asyncio
 async def test_gemini_retry_and_groq_fallback(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "fake-gemini-key")
+    monkeypatch.setattr(settings, "ollama_base_url", "")
     monkeypatch.setattr(settings, "groq_api_key", "fake-groq-key")
     monkeypatch.setattr(settings, "max_retries", 2)
 
@@ -375,7 +422,7 @@ async def test_batch_chunking_for_large_rosters(monkeypatch):
                 "steps": [
                     {
                         "type": "model_output",
-                        "content": [{"type": "text", "text": json.dumps({"reasons": reasons})}],
+                        "content": [{"type": "text", "text": json_dumps_reasons(reasons)}],
                     }
                 ]
             },
@@ -411,6 +458,10 @@ async def test_batch_chunking_for_large_rosters(monkeypatch):
 
 def json_loads_input(raw: str) -> list[dict]:
     return json.loads(raw).get("items", [])
+
+
+def json_dumps_reasons(reasons: list[dict]) -> str:
+    return json.dumps({"reasons": reasons})
 
 
 def test_api_endpoints_crud_persistence_override_and_stream():
@@ -629,6 +680,7 @@ def test_volunteer_phone_validation_and_calling_agent_priority():
 async def test_twilio_voice_dispatch_when_configured(monkeypatch):
     from api.calling_agent import dispatch_priority_calls
     from api.schemas import CallDispatchRequest
+    from api.schemas import CallDispatchRequest
 
     monkeypatch.setattr(settings, "twilio_account_sid", "AC123456")
     monkeypatch.setattr(settings, "twilio_auth_token", "auth_tok")
@@ -691,6 +743,7 @@ async def test_twilio_voice_dispatch_when_configured(monkeypatch):
 async def test_bland_ai_dispatch_and_webhook_confirmation(monkeypatch):
     from fastapi.testclient import TestClient
     from api.calling_agent import dispatch_priority_calls
+    from api.schemas import CallDispatchRequest
     from api.schemas import CallDispatchRequest
     from main import app
 
@@ -760,3 +813,140 @@ async def test_bland_ai_dispatch_and_webhook_confirmation(monkeypatch):
     assert updated is not None
     assert updated.status == "confirmed"
     assert updated.dtmf_response == "voice-yes"
+
+
+@pytest.mark.asyncio
+async def test_telegram_dispatch_and_webhook(monkeypatch):
+    from api.calling_agent import dispatch_priority_calls
+    from api.schemas import CallDispatchRequest
+
+    monkeypatch.setattr(settings, "twilio_from_number", "")
+    monkeypatch.setattr(settings, "bland_api_key", "")
+    monkeypatch.setattr(settings, "telegram_bot_token", "123456:fake-tg-token")
+    monkeypatch.setattr(settings, "telegram_default_chat_id", "-100999888777")
+
+    vols = [
+        Volunteer(
+            id="tg-vol-1",
+            name="Nadia Osei",
+            skills=["Paramedic", "CPR"],
+            availability="available",
+            experience_level="Senior",
+        )
+    ]
+    tasks = [
+        Task(
+            id="tg-task-1",
+            title="Mobile Medical Evacuation",
+            required_skills=["Paramedic"],
+            urgency_level="Critical",
+            location="Sector 4",
+        )
+    ]
+    opt_res = await run_allocation(AllocationRequest(volunteers=vols, tasks=tasks, use_llm=False))
+    storage.save_run(opt_res, vols, tasks)
+
+    captured: list[tuple[str, dict]] = []
+
+    async def fake_tg_post(self, url: str, json: dict | None = None, **kwargs):
+        captured.append((url, json or {}))
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": {"message_id": 4242}},
+            request=httpx.Request("POST", url),
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(httpx.AsyncClient, "post", fake_tg_post)
+        disp = await dispatch_priority_calls(
+            CallDispatchRequest(
+                run_id=opt_res.run_id,
+                disaster_severity="Severe",
+                disaster_name="Flash Flood Alert",
+                use_ai_script=False,
+            )
+        )
+
+    assert disp.provider == "telegram-bot"
+    assert disp.dispatched_count == 1
+    assert disp.calls[0].status == "ringing"
+    assert disp.calls[0].external_call_sid == "tg-4242"
+    assert len(captured) == 1
+    assert "api.telegram.org/bot123456:fake-tg-token/sendMessage" in captured[0][0]
+    assert captured[0][1]["chat_id"] == "-100999888777"
+
+    client = TestClient(app)
+    cb_resp = client.post(
+        "/api/v1/calling-agent/telegram-webhook",
+        json={"callback_query": {"id": "cb-1", "data": f"confirm:{disp.calls[0].call_id}"}},
+    )
+    assert cb_resp.status_code == 200
+    assert cb_resp.json()["action"] == "confirm"
+    updated = storage.get_call_log(disp.calls[0].call_id)
+    assert updated is not None
+    assert updated.status == "confirmed"
+    assert updated.dtmf_response == "tg-confirm"
+
+
+@pytest.mark.asyncio
+async def test_telegram_autodiscover_chat_id_via_getupdates(monkeypatch):
+    from api.calling_agent import dispatch_priority_calls
+    from api.schemas import CallDispatchRequest
+    import api.calling_agent as ca
+
+    ca._cached_telegram_chat = None
+    monkeypatch.setattr(settings, "telegram_bot_token", "123456:auto-token")
+    monkeypatch.setattr(settings, "telegram_default_chat_id", "")
+
+    vols = [
+        Volunteer(
+            id="tg-auto-v1",
+            name="Marcus Williams",
+            skills=["Urban Search and Rescue"],
+            availability="available",
+            experience_level="Expert",
+        )
+    ]
+    tasks = [
+        Task(
+            id="tg-auto-t1",
+            title="Collapsed Structure Rescue",
+            required_skills=["Urban Search and Rescue"],
+            urgency_level="Critical",
+        )
+    ]
+    opt_res = await run_allocation(AllocationRequest(volunteers=vols, tasks=tasks, use_llm=False))
+    storage.save_run(opt_res, vols, tasks)
+
+    async def fake_get(self, url: str, params: dict | None = None, **kwargs):
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": [{"update_id": 1, "message": {"chat": {"id": 987654321}}}]},
+            request=httpx.Request("GET", url),
+        )
+
+    sent_payloads: list[dict] = []
+
+    async def fake_post(self, url: str, json: dict | None = None, **kwargs):
+        sent_payloads.append(json or {})
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": {"message_id": 777}},
+            request=httpx.Request("POST", url),
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(httpx.AsyncClient, "get", fake_get)
+        mp.setattr(httpx.AsyncClient, "post", fake_post)
+        disp = await dispatch_priority_calls(
+            CallDispatchRequest(
+                run_id=opt_res.run_id,
+                disaster_severity="Catastrophic",
+                disaster_name="Earthquake Response",
+                use_ai_script=False,
+            )
+        )
+
+    assert disp.provider == "telegram-bot"
+    assert disp.dispatched_count == 1
+    assert sent_payloads[0]["chat_id"] == "987654321"

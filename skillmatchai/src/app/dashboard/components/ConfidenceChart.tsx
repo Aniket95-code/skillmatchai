@@ -28,9 +28,9 @@ function CustomBarTooltip({
     <div
       className="rounded-lg px-3 py-2 text-xs shadow-xl"
       style={{
-        background: 'hsl(218 28% 14%)',
-        border: '1px solid hsl(217 25% 22%)',
-        color: 'hsl(210 40% 95%)',
+        background: '#161922',
+        border: '1px solid #222634',
+        color: '#f1f5f9',
       }}
     >
       <p className="font-semibold mb-0.5">{label}</p>
@@ -53,9 +53,9 @@ function CustomAreaTooltip({
     <div
       className="rounded-lg px-3 py-2 text-xs shadow-xl"
       style={{
-        background: 'hsl(218 28% 14%)',
-        border: '1px solid hsl(217 25% 22%)',
-        color: 'hsl(210 40% 95%)',
+        background: '#161922',
+        border: '1px solid #222634',
+        color: '#f1f5f9',
       }}
     >
       <p className="font-semibold mb-1">{label}</p>
@@ -112,33 +112,28 @@ export default function ConfidenceChart() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-      <div
-        className="lg:col-span-2 rounded-xl p-5"
-        style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-      >
+      <div className="lg:col-span-2 command-card p-5">
         <div className="mb-4">
           <h3 className="text-sm font-semibold text-white">Confidence Distribution</h3>
-          <p className="text-xs mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
-            Matches by calibrated score band
-          </p>
+          <p className="text-xs mt-0.5 text-slate-400">Matches by calibrated score band</p>
         </div>
         {hasResults ? (
           <ResponsiveContainer width="100%" height={160}>
             <BarChart data={distribution} barSize={28}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 25% 18%)" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#222634" vertical={false} />
               <XAxis
                 dataKey="range"
-                tick={{ fill: 'hsl(215 20% 50%)', fontSize: 11 }}
+                tick={{ fill: '#64748b', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fill: 'hsl(215 20% 50%)', fontSize: 11 }}
+                tick={{ fill: '#64748b', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={20}
               />
-              <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'hsl(217 25% 18%)' }} />
+              <Tooltip content={<CustomBarTooltip />} cursor={{ fill: '#161922' }} />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                 {distribution.map((entry) => (
                   <Cell key={`cell-${entry.range}`} fill={entry.fill} />
@@ -151,23 +146,20 @@ export default function ConfidenceChart() {
         )}
       </div>
 
-      <div
-        className="lg:col-span-3 rounded-xl p-5"
-        style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-      >
+      <div className="lg:col-span-3 command-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-semibold text-white">
               {showHistoricalTrend ? 'Optimization Run History' : 'Match Confidence Profile'}
             </h3>
-            <p className="text-xs mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
+            <p className="text-xs mt-0.5 text-slate-400">
               {showHistoricalTrend
                 ? `Average confidence across ${runHistory.length} recorded runs`
                 : 'Confidence scores across current run'}
             </p>
           </div>
           {hasResults && (
-            <div className="flex items-center gap-3 text-xs" style={{ color: 'hsl(215 20% 55%)' }}>
+            <div className="flex items-center gap-3 text-xs text-slate-400">
               <div className="flex items-center gap-1.5">
                 <div className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
                 <span>Confidence %</span>
@@ -184,16 +176,16 @@ export default function ConfidenceChart() {
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 25% 18%)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#222634" />
               <XAxis
                 dataKey="name"
-                tick={{ fill: 'hsl(215 20% 50%)', fontSize: 11 }}
+                tick={{ fill: '#64748b', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fill: 'hsl(215 20% 50%)', fontSize: 11 }}
+                tick={{ fill: '#64748b', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 width={28}

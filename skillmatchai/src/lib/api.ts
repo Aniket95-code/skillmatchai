@@ -122,9 +122,11 @@ export interface ProviderStatus {
   primary_llm: string;
   gemini_configured: boolean;
   fallback_llm: string;
+  ollama_configured?: boolean;
   groq_configured: boolean;
   twilio_configured?: boolean;
   bland_configured?: boolean;
+  telegram_configured?: boolean;
   auth_enabled: boolean;
 }
 
@@ -617,5 +619,25 @@ export async function clearCallLogsApi(): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export interface TelegramStatus {
+  configured: boolean;
+  bot_username: string | null;
+  chat_ready: boolean;
+  chat_id: string | null;
+  message: string;
+}
+
+export async function fetchTelegramStatusApi(): Promise<TelegramStatus | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/calling-agent/telegram-status`, {
+      headers: buildHeaders(),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as TelegramStatus;
+  } catch {
+    return null;
   }
 }

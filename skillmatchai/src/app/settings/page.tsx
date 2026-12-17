@@ -197,7 +197,8 @@ export default function SettingsPage() {
               </label>
               <label className="flex items-center justify-between text-sm text-slate-300 cursor-pointer">
                 <span>
-                  Enable LLM Reasoning Enrichment (Gemini / Groq + deterministic fallback)
+                  Enable LLM Reasoning Enrichment (Gemini / Ollama phi3:latest + deterministic
+                  fallback)
                 </span>
                 <input
                   type="checkbox"
@@ -312,7 +313,12 @@ export default function SettingsPage() {
                   <span className="text-slate-500">Fallback LLM</span>
                   <span>
                     {providerStatus.fallback_llm} (
-                    {providerStatus.groq_configured ? 'key set' : 'no key'})
+                    {providerStatus.ollama_configured
+                      ? 'local ollama'
+                      : providerStatus.groq_configured
+                        ? 'key set'
+                        : 'not configured'}
+                    )
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -322,7 +328,9 @@ export default function SettingsPage() {
                       ? 'Twilio Live'
                       : providerStatus.bland_configured
                         ? 'Bland AI Live'
-                        : 'Voice Simulator + TTS'}
+                        : providerStatus.telegram_configured
+                          ? 'Telegram Bot Live'
+                          : 'Voice Simulator + TTS'}
                   </span>
                 </div>
                 <div className="flex justify-between">

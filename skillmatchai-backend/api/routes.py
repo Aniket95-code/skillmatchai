@@ -102,10 +102,14 @@ async def providers_status(_: None = Depends(verify_api_auth)):
         "embedding_dim": settings.embedding_dim,
         "primary_llm": settings.gemini_model,
         "gemini_configured": bool(settings.gemini_api_key),
-        "fallback_llm": settings.groq_model,
+        "fallback_llm": f"ollama/{settings.ollama_model}"
+        if (settings.ollama_base_url and settings.ollama_model)
+        else settings.groq_model,
+        "ollama_configured": bool(settings.ollama_base_url and settings.ollama_model),
         "groq_configured": bool(settings.groq_api_key),
         "twilio_configured": settings.twilio_configured(),
         "bland_configured": settings.bland_configured(),
+        "telegram_configured": settings.telegram_configured(),
         "auth_enabled": bool(settings.api_auth_key.strip()),
     }
 
@@ -425,3 +429,93 @@ async def bland_webhook(call_id: str, request: Request):
             call_id, CallAcknowledgeRequest(decision="no-answer")
         )
     return {"received": True, "call_id": call_id}
+
+
+@router.post("/calling-agent/telegram-webhook")
+async def telegram_webhook(request: Request):
+    """Handles Telegram inline keyboard callback queries (confirm:<call_id> / decline:<call_id>)."""
+    try:
+        payload = json.loads((await request.body()).decode("utf-8", errors="ignore") or "{}")
+    except Exception:
+        payload = {}
+
+    cb = payload.get("callback_query") or {}
+    data_str = str(cb.get("data") or "")
+    if ":" not in data_str:
+        return {"ok": True, "ignored": True}
+
+    action, call_id = data_str.split(":", 1)
+    if action == "confirm":
+        calling_agent.acknowledge_call(
+            call_id, CallAcknowledgeRequest(decision="confirmed", dtmf_digit="tg-confirm")
+        )
+        ack_text = "Deployment confirmed."
+    elif action == "decline":
+        calling_agent.acknowledge_call(
+            call_id, CallAcknowledgeRequest(decision="declined", dtmf_digit="tg-decline")
+        )
+        ack_text = "Marked unavailable. Backup responder will be notified."
+    else:
+        return {"ok": True, "ignored": True}
+
+    cb_id = cb.get("id")
+    token = settings.telegram_bot_token.strip()
+    client = _get_http_client(request)
+    if cb_id and token and client is not None:
+        try:
+            await client.post(
+                f"https://api.telegram.com/bot{token}/answerCallbackQuery",
+                json={"callback_query_id": cb_id, "text": ack_text},
+            )
+        except Exception:
+            pass
+
+    return {"ok": True, "call_id": call_id, "action": action}
+
+
+@router.get("/calling-agent/telegram-status")
+async def telegram_status(request: Request, _: None = Depends(verify_api_auth)):
+    """Checks Telegram Bot readiness and whether a target chat_id is registered."""
+    token = settings.telegram_bot_token.strip()
+    if not token:
+        return {
+            "configured": False,
+            "bot_username": None,
+            "chat_ready": False,
+            "chat_id": None,
+            "message": "TELEGRAM_BOT_TOKEN is not set in backend .env.",
+        }
+
+    client = _get_http_client(request)
+    bot_username = None
+    owns_client = False
+    if client is None:
+        client = httpx.AsyncClient(timeout=10.0)
+        owns_client = True
+
+    try:
+        try:
+            me_resp = await client.get(f"https://api.telegram.org/bot{token}/getMe")
+            if me_resp.status_code < 400 and (me_resp.json() or {}).get("ok"):
+                bot_username = ((me_resp.json() or {}).get("result") or {}).get("username")
+        except Exception:
+            pass
+
+        chat_id = await calling_agent._resolve_telegram_chat_id(token, client)
+        return {
+            "configured": True,
+            "bot_username": bot_username,
+            "chat_ready": bool(chat_id),
+            "chat_id": chat_id,
+            "message": (
+                f"Connected to chat {chat_id}"
+                if chat_id
+                else (
+                    f"Open https://t.me/{bot_username or 'Skill_matchh_bot'} and tap Start (/start), "
+                    "or set TELEGRAM_DEFAULT_CHAT_ID in .env."
+                )
+            ),
+        }
+    finally:
+        if owns_client:
+            await client.aclose()

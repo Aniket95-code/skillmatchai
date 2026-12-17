@@ -11,10 +11,14 @@ import {
   Trash2,
   PhoneOff,
   Play,
+  Send,
+  MessageSquare,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAllocation } from '@/lib/AllocationContext';
-import { CallLogItem, DisasterSeverity } from '@/lib/api';
+import { CallLogItem, DisasterSeverity, TelegramStatus, fetchTelegramStatusApi } from '@/lib/api';
 
 const SEVERITY_OPTIONS: {
   value: DisasterSeverity;
@@ -93,6 +97,32 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
     scoringSettings.disaster_name ?? 'Regional Emergency Response'
   );
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [tgStatus, setTgStatus] = useState<TelegramStatus | null>(null);
+  const [checkingTg, setCheckingTg] = useState(false);
+
+  const checkTelegram = async () => {
+    setCheckingTg(true);
+    const status = await fetchTelegramStatusApi();
+    setTgStatus(status);
+    setCheckingTg(false);
+    if (status) {
+      if (status.chat_ready) {
+        toast.success(`Telegram bot ready (@${status.bot_username ?? 'Skill_matchh_bot'})`, {
+          description: status.message,
+        });
+      } else {
+        toast.warning('Telegram chat not connected yet', { description: status.message });
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (providerStatus?.telegram_configured) {
+      void fetchTelegramStatusApi().then((s) => {
+        if (s) setTgStatus(s);
+      });
+    }
+  }, [providerStatus?.telegram_configured]);
 
   useEffect(() => {
     setSeverity(scoringSettings.disaster_severity ?? 'Severe');
@@ -110,9 +140,17 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
       toast.error('Calling Agent failed', { description: res.message });
       return;
     }
-    toast.success('Priority alert calls dispatched', {
-      description: `${res.dispatched_count} dialed (${res.skipped_count} skipped) via ${res.provider}`,
-    });
+    if (res.dispatched_count > 0) {
+      toast.success('Priority alerts dispatched', {
+        description: `${res.dispatched_count} sent (${res.skipped_count} skipped) via ${res.provider}`,
+      });
+    } else {
+      const firstErr = res.calls.find((c) => c.error_detail)?.error_detail;
+      toast.error('Dispatch failed', {
+        description: firstErr ?? `0 sent via ${res.provider}`,
+        duration: 8000,
+      });
+    }
     if (voiceEnabled && res.calls.length > 0) {
       const topCall = res.calls.find(
         (c) => c.status !== 'skipped_no_phone' && c.status !== 'skipped_threshold'
@@ -136,29 +174,39 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
   const displayedLogs: CallLogItem[] = compact ? callLogs.slice(0, 6) : callLogs;
 
   return (
-    <div
-      className="rounded-xl p-5 mb-6"
-      style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-    >
+    <div className="command-card p-5 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-500/30">
-            <Siren size={16} className="text-rose-400" />
+          <div className="p-2 rounded-lg bg-red-500/10 border border-red-500/25">
+            <Siren size={16} className="text-red-400" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">
+                02 · Alerting &amp; Dispatch
+              </span>
               <h2 className="text-sm font-semibold text-white">
                 AI Disaster Calling &amp; Alert Agent
               </h2>
               <span
-                className="text-[10px] font-mono px-2 py-0.5 rounded-full"
+                className="text-[10px] font-mono px-2 py-0.5 rounded-full border"
                 style={{
                   background:
-                    providerStatus?.twilio_configured || providerStatus?.bland_configured
-                      ? 'hsl(160 84% 39% / 0.15)'
-                      : 'hsl(38 92% 50% / 0.15)',
+                    providerStatus?.twilio_configured ||
+                    providerStatus?.bland_configured ||
+                    providerStatus?.telegram_configured
+                      ? 'rgba(16, 185, 129, 0.12)'
+                      : 'rgba(245, 158, 11, 0.12)',
+                  borderColor:
+                    providerStatus?.twilio_configured ||
+                    providerStatus?.bland_configured ||
+                    providerStatus?.telegram_configured
+                      ? 'rgba(16, 185, 129, 0.28)'
+                      : 'rgba(245, 158, 11, 0.28)',
                   color:
-                    providerStatus?.twilio_configured || providerStatus?.bland_configured
+                    providerStatus?.twilio_configured ||
+                    providerStatus?.bland_configured ||
+                    providerStatus?.telegram_configured
                       ? '#34d399'
                       : '#fbbf24',
                 }}
@@ -167,12 +215,12 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
                   ? 'Twilio Voice Live'
                   : providerStatus?.bland_configured
                     ? 'Bland AI Live'
-                    : 'Voice Simulator + TTS'}
+                    : providerStatus?.telegram_configured
+                      ? 'Telegram Bot Live'
+                      : 'Voice Simulator + TTS'}
               </span>
             </div>
-            <p className="text-xs mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
-              {selectedMeta.rule}
-            </p>
+            <p className="text-xs mt-1 text-slate-400">{selectedMeta.rule}</p>
           </div>
         </div>
 
@@ -255,10 +303,14 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
             type="button"
             disabled={isCalling || results.length === 0}
             onClick={() => void handleDispatch()}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 text-white transition-all active:scale-95"
+            className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all active:scale-95 ${
+              isCalling || results.length === 0
+                ? 'bg-navy-700 border border-navy-600 text-slate-500 cursor-not-allowed'
+                : 'btn-emergency'
+            }`}
           >
             {isCalling ? <Loader2 size={14} className="animate-spin" /> : <PhoneCall size={14} />}
-            {isCalling ? `Calling (${callingProgress}%)` : 'Dispatch Priority Calls'}
+            {isCalling ? `Dispatching (${callingProgress}%)` : 'Dispatch Priority Alerts'}
           </button>
         </div>
       </div>
@@ -272,17 +324,55 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
         </div>
       )}
 
+      {providerStatus?.telegram_configured &&
+        !providerStatus?.twilio_configured &&
+        !providerStatus?.bland_configured && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg mb-4 border text-xs ${
+              tgStatus?.chat_ready
+                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Send size={13} className="shrink-0" />
+              <span className="truncate">
+                {tgStatus?.chat_ready
+                  ? `Telegram connected (@${tgStatus.bot_username ?? 'Skill_matchh_bot'} · chat ${tgStatus.chat_id})`
+                  : (tgStatus?.message ??
+                    'Telegram Bot active: open t.me/Skill_matchh_bot and tap Start (/start) before dispatching.')}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`https://t.me/${tgStatus?.bot_username ?? 'Skill_matchh_bot'}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white"
+              >
+                Open Bot <ExternalLink size={11} />
+              </a>
+              <button
+                type="button"
+                onClick={() => void checkTelegram()}
+                disabled={checkingTg}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-navy-900 border border-navy-600 text-slate-200 hover:text-white disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={checkingTg ? 'animate-spin' : ''} />
+                Verify Chat
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Priority Call Queue */}
       {displayedLogs.length === 0 ? (
-        <div
-          className="rounded-lg p-5 text-center border"
-          style={{ background: 'hsl(222 47% 8%)', borderColor: 'hsl(217 25% 15%)' }}
-        >
+        <div className="rounded-lg p-5 text-center border border-navy-600 bg-navy-900">
           <PhoneOff size={20} className="mx-auto mb-2 text-slate-600" />
-          <p className="text-xs font-medium text-slate-400">No alert calls dispatched yet</p>
+          <p className="text-xs font-medium text-slate-300">No alert dispatches sent yet</p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             Run matchmaking first, select disaster severity, and click &ldquo;Dispatch Priority
-            Calls&rdquo;
+            Alerts&rdquo;
           </p>
         </div>
       ) : (
@@ -338,13 +428,18 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
                         {call.disaster_severity} · {call.urgency_level} ({call.confidence_score}%)
                       </p>
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
+                    <td className="px-3 py-3">
                       <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
                         style={{ background: badge.bg, color: badge.text }}
                       >
                         {badge.label}
                       </span>
+                      {call.error_detail && (
+                        <p className="text-[10px] text-red-400/90 mt-1 max-w-[200px] leading-snug">
+                          {call.error_detail}
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-3 max-w-xs">
                       <p className="text-[11px] text-slate-400 line-clamp-2">{call.script}</p>
@@ -360,6 +455,26 @@ export default function CallingAgentPanel({ compact = false }: { compact?: boole
                         >
                           <Play size={11} />
                         </button>
+                        {call.phone_number && (
+                          <>
+                            <a
+                              href={`tel:${call.phone_number}`}
+                              className="p-1.5 rounded bg-navy-900 hover:bg-emerald-950 text-emerald-400 border border-navy-600"
+                              title={`Call ${call.phone_number}`}
+                              aria-label={`Call ${call.volunteer_name}`}
+                            >
+                              <PhoneCall size={11} />
+                            </a>
+                            <a
+                              href={`sms:${call.phone_number}?body=${encodeURIComponent(call.script)}`}
+                              className="p-1.5 rounded bg-navy-900 hover:bg-sky-950 text-sky-400 border border-navy-600"
+                              title={`Send SMS to ${call.phone_number}`}
+                              aria-label={`SMS ${call.volunteer_name}`}
+                            >
+                              <MessageSquare size={11} />
+                            </a>
+                          </>
+                        )}
                         {canRespond && (
                           <>
                             <button

@@ -197,35 +197,25 @@ export default function TerminalEngine({
   };
 
   return (
-    <div
-      className="rounded-xl p-5 mb-6"
-      style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-    >
+    <div className="command-card p-5 mb-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Terminal size={16} className="text-emerald-400" />
+          <Terminal size={16} className="text-red-400" />
           <span className="text-sm font-semibold text-white font-mono">
             SkillMatch Hybrid Engine
           </span>
-          <span
-            className="text-xs px-2 py-0.5 rounded font-mono"
-            style={{
-              background: 'hsl(160 84% 39% / 0.1)',
-              color: 'hsl(160 84% 39%)',
-              border: '1px solid hsl(160 84% 39% / 0.2)',
-            }}
-          >
-            v2.0 Live SSE
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-mono bg-red-500/10 text-red-400 border border-red-500/25">
+            LIVE SSE
           </span>
         </div>
         <div className="flex items-center gap-2">
-          {!done && !failed && <Loader2 size={14} className="text-emerald-400 animate-spin" />}
+          {!done && !failed && <Loader2 size={14} className="text-red-400 animate-spin" />}
           {done && <CheckCircle2 size={14} className="text-emerald-400" />}
           {failed && <AlertTriangle size={14} className="text-red-400" />}
           <span
             className="text-xs font-mono font-medium"
             style={{
-              color: failed ? 'hsl(0 72% 60%)' : done ? 'hsl(160 84% 39%)' : 'hsl(215 20% 55%)',
+              color: failed ? '#f87171' : done ? '#34d399' : '#94a3b8',
             }}
           >
             {failed ? 'FAILED' : done ? 'COMPLETE' : `${progress}%`}
@@ -233,18 +223,19 @@ export default function TerminalEngine({
         </div>
       </div>
 
-      <div className="w-full h-1 rounded-full mb-4" style={{ background: 'hsl(217 25% 18%)' }}>
+      <div className="w-full h-1.5 rounded-full mb-4 bg-navy-900 overflow-hidden">
         <div
-          className="h-1 rounded-full transition-all duration-300 ease-out"
-          style={{ width: `${progress}%`, background: failed ? '#ef4444' : 'hsl(160 84% 39%)' }}
+          className="h-1.5 rounded-full transition-all duration-300 ease-out"
+          style={{
+            width: `${progress}%`,
+            background: failed ? '#ef4444' : done ? '#10b981' : '#ef4444',
+          }}
         />
       </div>
 
       <div
-        className="rounded-lg p-4 font-mono text-xs leading-relaxed overflow-y-auto"
+        className="rounded-lg p-4 font-mono text-xs leading-relaxed overflow-y-auto bg-navy-950 border border-navy-600"
         style={{
-          background: 'hsl(222 47% 8%)',
-          border: '1px solid hsl(217 25% 15%)',
           maxHeight: '240px',
           minHeight: '200px',
         }}

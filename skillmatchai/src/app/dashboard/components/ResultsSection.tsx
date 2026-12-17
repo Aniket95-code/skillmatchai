@@ -91,15 +91,16 @@ function ReasoningCell({ row }: { row: MatchResult }) {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
+  Medical: '#ef4444',
+  Rescue: '#f97316',
+  Communications: '#8b5cf6',
+  Logistics: '#3b82f6',
+  Engineering: '#f59e0b',
+  Sanitation: '#10b981',
+  Shelter: '#ec4899',
+  Operations: '#14b8a6',
   Healthcare: '#0ea5e9',
-  Legal: '#a855f7',
-  Education: '#f59e0b',
   Emergency: '#ef4444',
-  Finance: '#10b981',
-  Environment: '#22c55e',
-  'Social Services': '#ec4899',
-  Community: '#f97316',
-  Administration: '#94a3b8',
   Critical: '#ef4444',
   High: '#f59e0b',
   Medium: '#60a5fa',
@@ -173,18 +174,17 @@ export default function ResultsSection() {
     : 'Awaiting first optimization run';
 
   return (
-    <div
-      className="rounded-xl mb-8"
-      style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-    >
+    <div className="command-card mb-8">
       {/* Header */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b"
-        style={{ borderColor: 'hsl(217 25% 18%)' }}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-navy-600">
         <div>
-          <h2 className="text-sm font-semibold text-white">Allocation Results</h2>
-          <p className="text-xs mt-0.5" style={{ color: 'hsl(215 20% 55%)' }}>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              03 · Deployment Matrix
+            </span>
+            <h2 className="text-sm font-semibold text-white">Allocation Results</h2>
+          </div>
+          <p className="text-xs mt-1 text-slate-400">
             {filtered.length} of {results.length} matches shown
             {diagnostics && (
               <span className="ml-2 text-emerald-400 font-medium">
@@ -195,34 +195,20 @@ export default function ResultsSection() {
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2"
-              style={{ color: 'hsl(215 20% 50%)' }}
-            />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
-              placeholder="Search volunteer, task, category..."
+              placeholder="Search responder, task, category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 pr-3 py-2 rounded-lg text-xs outline-none transition-colors w-56"
-              style={{
-                background: 'hsl(222 47% 8%)',
-                border: '1px solid hsl(217 25% 22%)',
-                color: 'hsl(210 40% 95%)',
-              }}
+              className="pl-8 pr-3 py-2 rounded-lg text-xs outline-none transition-colors w-56 bg-navy-900 border border-navy-600 text-slate-100 focus:border-red-500"
             />
           </div>
           <button
             type="button"
             onClick={handleExport}
             disabled={filtered.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-150 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
-            style={{
-              background: 'hsl(160 84% 39% / 0.15)',
-              border: '1px solid hsl(160 84% 39% / 0.3)',
-              color: 'hsl(160 84% 39%)',
-            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-150 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
           >
             <Download size={13} />
             Export Schedule

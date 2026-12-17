@@ -105,14 +105,20 @@ Runs on `http://localhost:8000`. Interactive API docs at `http://localhost:8000/
 |---|---|
 | `GEMINI_API_KEY` | Google Gemini API key (optional; enables `gemini-embedding-001` & `gemini-4-hydrogen`) |
 | `GROQ_API_KEY` | Groq API key fallback (`llama-3.1-8b-instant`) |
+| `OLLAMA_BASE_URL` | Optional local Ollama server base URL (defaults to `http://localhost:11434`) |
+| `OLLAMA_MODEL` | Optional local Ollama backup model (defaults to `phi3:latest`) |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allowlist (defaults to `http://localhost:4028,http://127.0.0.1:4028`) |
 | `API_AUTH_KEY` | Optional `X-API-Key` / Bearer token enforced across API endpoints |
 | `DATABASE_PATH` | SQLite file path (defaults to `skillmatch.db`) |
 | `TWILIO_ACCOUNT_SID` | Optional Twilio Account SID for live outbound PSTN voice calls |
 | `TWILIO_AUTH_TOKEN` | Optional Twilio Auth Token |
+| `TWILIO_API_KEY_SID` | Optional Twilio API Key SID (`SK...`) alternative to Auth Token |
+| `TWILIO_API_KEY_SECRET` | Optional Twilio API Key Secret |
 | `TWILIO_FROM_NUMBER` | Optional Twilio caller number (`+E.164`) |
 | `CALLING_PUBLIC_BASE_URL` | Optional public base URL for Twilio/Bland webhook callbacks |
 | `BLAND_API_KEY` | Optional Bland AI API key for outbound AI voice calls |
+| `TELEGRAM_BOT_TOKEN` | Optional Telegram Bot token for instant emergency dispatch alerts |
+| `TELEGRAM_DEFAULT_CHAT_ID` | Optional default Telegram chat ID fallback |
 
 ### Key Endpoints
 

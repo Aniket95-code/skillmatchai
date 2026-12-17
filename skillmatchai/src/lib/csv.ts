@@ -224,29 +224,29 @@ export function buildAllocationCsv(data: MatchResult[]): string {
 }
 
 export const SAMPLE_VOLUNTEERS_CSV = `id,name,phone_number,role,skills,availability,experience_level,location,languages,success_rate
-vol-001,Dr. Sarah Chen,+14155550101,Medical Professional,Medical|Data Analysis|Communication|Public Health,available,Expert,"San Francisco, CA",English|Mandarin,96
-vol-002,Marcus Williams,+12125550102,Attorney,Law|Advocacy|Documentation|Negotiation,available,Expert,"New York, NY",English|Spanish,94
-vol-003,Priya Patel,+15125550103,Software Engineer,Python|Teaching|JavaScript|Data Science,available,Senior,"Austin, TX",English|Hindi,91
-vol-004,James Okonkwo,+13125550104,Logistics Coordinator,Logistics|Leadership|First Aid|Supply Chain,available,Mid,"Chicago, IL",English|Igbo,78
-vol-005,Elena Vasquez,+13055550105,Financial Analyst,Accounting|Public Speaking|Excel|Budgeting,available,Mid,"Miami, FL",English|Spanish,74
-vol-006,Dr. Amir Hassan,+16175550106,Clinical Psychologist,Psychology|Counseling|Crisis Intervention|CBT,available,Expert,"Boston, MA",English|Arabic,97
-vol-007,Lena Muller,+12065550107,Environmental Scientist,Environmental Science|Data Collection|GIS|Reporting,available,Mid,"Seattle, WA",English|German,72
-vol-008,Fatima Al-Rashid,+13135550108,Social Worker,Arabic|French|Social Work|Case Management,available,Senior,"Detroit, MI",English|Arabic|French,92
-vol-009,Tomas Rivera,+12135550109,Community Organizer,Logistics|Physical Labor|Team Coordination|Spanish,available,Mid,"Los Angeles, CA",English|Spanish,83
-vol-010,Nadia Osei,+14045550110,IT Support Specialist,IT Support|Communication|Hardware|Windows,available,Junior,"Atlanta, GA",English|Twi,70
-vol-011,Dr. Yuki Tanaka,+15035550111,Pediatric Dietitian,Pediatrics|Nutrition|Public Health|Workshop Facilitation,available,Expert,"Portland, OR",English|Japanese,95
-vol-012,Kofi Mensah,+12025550112,Grant Writer,Grant Writing|Nonprofit Compliance|Fundraising|Research,on-leave,Senior,"Washington, DC",English|French,89`;
+vol-001,Abhijit Kumar,+919474727800,Medic,Medic|Emergency Medicine|Triage|Trauma Care|First Aid,available,Expert,"Kolkata, IN",English|Hindi|Bengali,96
+vol-002,Aniket Nath,+917044278745,Diver,Diver|Swiftwater Rescue|Underwater Rescue|Flood Rescue|First Aid,available,Expert,"Kolkata, IN",English|Hindi|Bengali,95
+vol-003,Priya Patel,+15125550103,Emergency Comms Technician,Satellite Comms|Radio Dispatch|Emergency Power|Mesh Networking,available,Senior,"Austin, TX",English|Hindi,91
+vol-004,James Okonkwo,+13125550104,Disaster Logistics Coordinator,Logistics|Supply Chain|Fleet Dispatch|First Aid,available,Mid,"Chicago, IL",English|Igbo,78
+vol-005,Elena Vasquez,+13055550105,Structural Civil Engineer,Structural Inspection|Damage Survey|Bridge Assessment|Safety Compliance,available,Senior,"Miami, FL",English|Spanish,88
+vol-006,Dr. Amir Hassan,+16175550106,Crisis Mental Health Counselor,Crisis Intervention|Psychological First Aid|Trauma Counseling|Triage,available,Expert,"Boston, MA",English|Arabic,97
+vol-007,Lena Muller,+12065550107,Hazmat & Water Safety Specialist,Water Purification|Hazmat Response|Sanitation|GIS Mapping,available,Mid,"Seattle, WA",English|German,82
+vol-008,Fatima Al-Rashid,+13135550108,Bilingual Relief Caseworker,Arabic|French|Evacuation Support|Shelter Management,available,Senior,"Detroit, MI",English|Arabic|French,92
+vol-009,Tomas Rivera,+12135550109,Heavy Equipment & Debris Operator,Debris Clearance|Heavy Machinery|Team Coordination|Spanish,available,Mid,"Los Angeles, CA",English|Spanish,83
+vol-010,Nadia Osei,+14045550110,Field Paramedic & EMT,Paramedic|CPR|Triage|Medical Evacuation,available,Senior,"Atlanta, GA",English|Twi,86
+vol-011,Dr. Yuki Tanaka,+15035550111,Pediatric & Shelter Nurse,Pediatrics|Nursing|Triage|Infectious Disease Control,available,Expert,"Portland, OR",English|Japanese,95
+vol-012,Kofi Mensah,+12025550112,Incident Command & Shelter Lead,Incident Command|Shelter Operations|Crowd Safety|Resource Allocation,on-leave,Senior,"Washington, DC",English|French,89`;
 
 export const SAMPLE_TASKS_CSV = `id,title,category,required_skills,urgency_level,deadline,estimated_hours,location
-task-001,Community Health Survey,Healthcare,Medical|Data Analysis|Communication,High,2026-12-22,8,"San Francisco, CA"
-task-002,Legal Aid Clinic,Legal,Law|Advocacy|Documentation,Critical,2026-12-16,12,"New York, NY"
-task-003,Youth Coding Workshop,Education,Software Engineering|Teaching|Python,Medium,2026-12-28,6,"Austin, TX"
-task-004,Disaster Relief Logistics,Emergency,Logistics|Leadership|First Aid,Critical,2026-12-15,24,"Chicago, IL"
-task-005,Financial Literacy Program,Finance,Accounting|Public Speaking|Facilitation,Medium,2026-12-30,10,"Miami, FL"
-task-006,Mental Health Support Line,Healthcare,Psychology|Counseling|Crisis Intervention,Critical,2026-12-16,20,Remote
-task-007,Environmental Audit,Environment,Environmental Science|Data Collection|ISO 14001,Low,2027-01-10,16,"Seattle, WA"
-task-008,Refugee Language Support,Social Services,Arabic|French|Social Work,High,2026-12-20,14,"Detroit, MI"
-task-009,Food Bank Distribution,Community,Logistics|Physical Labor|Team Coordination,High,2026-12-18,8,"Los Angeles, CA"
-task-010,Senior Tech Literacy Class,Education,IT Support|Patience|Communication,Medium,2026-12-24,6,"Atlanta, GA"
-task-011,Grant Writing Support,Administration,Grant Writing|Nonprofit Compliance|Research,Critical,2026-12-17,20,Remote
-task-012,Child Nutrition Workshop,Healthcare,Pediatrics|Nutrition|Public Health,High,2026-12-23,8,"Portland, OR"`;
+task-001,Field Triage & Trauma Station,Medical,Medic|Emergency Medicine|Triage|Trauma Care,Critical,2026-12-16,12,"Kolkata, IN"
+task-002,Swiftwater & Underwater Flood Rescue,Rescue,Diver|Swiftwater Rescue|Underwater Rescue|Flood Rescue,Critical,2026-12-15,16,"Kolkata, IN"
+task-003,Emergency Radio & Satellite Relay Setup,Communications,Satellite Comms|Radio Dispatch|Emergency Power,High,2026-12-17,8,"Austin, TX"
+task-004,Emergency Relief Supply Convoy,Logistics,Logistics|Supply Chain|Fleet Dispatch,Critical,2026-12-15,24,"Chicago, IL"
+task-005,Post-Quake Building Safety Inspection,Engineering,Structural Inspection|Damage Survey|Safety Compliance,High,2026-12-17,10,"Miami, FL"
+task-006,Evacuee Crisis Support & Psychological First Aid,Medical,Crisis Intervention|Psychological First Aid|Trauma Counseling,Critical,2026-12-16,20,"Boston, MA"
+task-007,Emergency Water Purification & Sanitation,Sanitation,Water Purification|Hazmat Response|Sanitation,High,2026-12-18,16,"Seattle, WA"
+task-008,Multilingual Evacuee Shelter Intake,Shelter,Arabic|French|Shelter Management,High,2026-12-16,14,"Detroit, MI"
+task-009,Main Access Road Debris Clearance,Rescue,Debris Clearance|Heavy Machinery|Team Coordination,Critical,2026-12-15,12,"Los Angeles, CA"
+task-010,Mobile Ambulance & Medical Evacuation,Medical,Paramedic|CPR|Medical Evacuation,Critical,2026-12-15,16,"Atlanta, GA"
+task-011,Emergency Shelter Operations Command,Operations,Incident Command|Shelter Operations|Resource Allocation,High,2026-12-17,20,"Washington, DC"
+task-012,Pediatric & Infant Shelter Care,Medical,Pediatrics|Nursing|Triage,High,2026-12-17,12,"Portland, OR"`;

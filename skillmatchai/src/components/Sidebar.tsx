@@ -78,28 +78,23 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
   return (
     <aside
-      className="relative flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out"
+      className="relative flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out bg-navy-950 border-r border-navy-600"
       style={{
-        width: collapsed ? '64px' : '240px',
-        background: 'hsl(222 47% 8%)',
-        borderRight: '1px solid hsl(217 25% 18%)',
+        width: collapsed ? '64px' : '244px',
       }}
     >
       {/* Logo */}
-      <div
-        className="flex items-center gap-3 px-4 py-5 border-b"
-        style={{ borderColor: 'hsl(217 25% 18%)' }}
-      >
-        <div className="shrink-0">
-          <AppLogo size={32} />
+      <div className="flex items-center gap-3 px-4 py-5 border-b border-navy-600">
+        <div className="shrink-0 w-8 h-8 rounded-lg bg-red-600/15 border border-red-500/30 flex items-center justify-center">
+          <AppLogo size={24} />
         </div>
         {!collapsed && (
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-semibold text-white tracking-tight truncate">
-              SkillMatch AI
+            <span className="text-sm font-bold text-white tracking-tight truncate">
+              SkillMatch<span className="text-red-500">.Dispatch</span>
             </span>
-            <span className="text-xs" style={{ color: 'hsl(160 84% 39%)' }}>
-              NGO Platform v2.0
+            <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400">
+              Emergency Command
             </span>
           </div>
         )}
@@ -108,12 +103,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* Collapse toggle */}
       <button
         onClick={onToggle}
-        className="absolute -right-3 top-16 z-10 flex items-center justify-center w-6 h-6 rounded-full border transition-colors duration-150 hover:bg-emerald-900"
-        style={{
-          background: 'hsl(222 47% 8%)',
-          borderColor: 'hsl(217 25% 18%)',
-          color: 'hsl(160 84% 39%)',
-        }}
+        className="absolute -right-3 top-16 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-navy-950 border border-navy-600 text-slate-300 hover:border-red-500/50 hover:text-red-400 transition-colors duration-150"
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
         {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
@@ -121,23 +111,20 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
       {/* Campaign pill */}
       {!collapsed && (
-        <div
-          className="mx-3 mt-4 mb-2 px-3 py-2 rounded-lg flex items-center gap-2"
-          style={{ background: 'hsl(217 30% 11%)', border: '1px solid hsl(217 25% 18%)' }}
-        >
+        <div className="mx-3 mt-4 mb-2 px-3 py-2 rounded-lg flex items-center gap-2 bg-navy-800 border border-navy-600">
           <div
             className={`w-2 h-2 rounded-full ${
-              backendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+              backendConnected ? 'bg-red-500 animate-pulse' : 'bg-amber-400'
             }`}
           />
-          <span className="text-xs font-medium truncate" style={{ color: 'hsl(215 20% 65%)' }}>
+          <span className="text-xs font-medium truncate text-slate-300">
             {scoringSettings.campaign_name}
           </span>
         </div>
       )}
 
       {/* Nav items */}
-      <nav className="flex-1 px-2 pt-2 space-y-1">
+      <nav className="flex-1 px-2.5 pt-2 space-y-1">
         {navItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           const NavIcon = item.icon;
@@ -147,22 +134,23 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
               href={item.href}
               className={`group flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 relative ${
                 isActive
-                  ? 'bg-emerald-950 text-emerald-400'
-                  : 'text-slate-400 hover:bg-navy-800 hover:text-slate-200'
+                  ? 'bg-red-500/10 text-white border border-red-500/25'
+                  : 'text-slate-400 hover:bg-navy-800 hover:text-slate-100 border border-transparent'
               }`}
               title={collapsed ? item.label : undefined}
             >
               {isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-emerald-500" />
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-red-500" />
               )}
-              <NavIcon size={18} className="shrink-0" />
+              <NavIcon size={17} className={`shrink-0 ${isActive ? 'text-red-400' : ''}`} />
               {!collapsed && (
                 <span className="text-sm font-medium flex-1 truncate">{item.label}</span>
               )}
               {!collapsed && item.badge && (
                 <span
-                  className="text-xs font-semibold px-1.5 py-0.5 rounded-full"
-                  style={{ background: 'hsl(160 84% 39% / 0.15)', color: 'hsl(160 84% 39%)' }}
+                  className={`text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded-md ${
+                    isActive ? 'bg-red-500/20 text-red-300' : 'bg-navy-700 text-slate-300'
+                  }`}
                 >
                   {item.badge}
                 </span>
@@ -176,12 +164,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {!collapsed && (
         <div className="mx-3 mb-3">
           <div
-            className="px-3 py-3 rounded-lg"
+            className="px-3 py-3 rounded-lg border"
             style={{
-              background: backendConnected ? 'hsl(160 84% 39% / 0.08)' : 'hsl(38 92% 50% / 0.08)',
-              border: backendConnected
-                ? '1px solid hsl(160 84% 39% / 0.25)'
-                : '1px solid hsl(38 92% 50% / 0.25)',
+              background: backendConnected
+                ? 'rgba(16, 185, 129, 0.06)'
+                : 'rgba(245, 158, 11, 0.07)',
+              borderColor: backendConnected
+                ? 'rgba(16, 185, 129, 0.24)'
+                : 'rgba(245, 158, 11, 0.24)',
             }}
           >
             <div className="flex items-center gap-2 mb-1.5">
@@ -191,10 +181,10 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   backendConnected ? 'text-emerald-400' : 'text-amber-400'
                 }`}
               >
-                {backendConnected ? 'Hybrid Solver Ready' : 'API Disconnected'}
+                {backendConnected ? 'LIVE · Solver Ready' : 'API Disconnected'}
               </span>
             </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'hsl(215 20% 55%)' }}>
+            <p className="text-[11px] leading-relaxed text-slate-400">
               {backendConnected
                 ? providerStatus?.gemini_configured
                   ? `Embeddings + Linear Solver + ${providerStatus.primary_llm}`
@@ -206,10 +196,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       )}
 
       {/* Bottom items */}
-      <div
-        className="px-2 pb-3 pt-2 border-t space-y-1"
-        style={{ borderColor: 'hsl(217 25% 18%)' }}
-      >
+      <div className="px-2.5 pb-3 pt-2 border-t border-navy-600 space-y-1">
         {bottomItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           const BottomIcon = item.icon;
@@ -219,15 +206,15 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
               href={item.href}
               className={`relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 ${
                 isActive
-                  ? 'bg-emerald-950 text-emerald-400'
-                  : 'text-slate-400 hover:bg-navy-800 hover:text-slate-200'
+                  ? 'bg-red-500/10 text-white border border-red-500/25'
+                  : 'text-slate-400 hover:bg-navy-800 hover:text-slate-100 border border-transparent'
               }`}
               title={collapsed ? item.label : undefined}
             >
               {isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-emerald-500" />
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-red-500" />
               )}
-              <BottomIcon size={18} className="shrink-0" />
+              <BottomIcon size={17} className={`shrink-0 ${isActive ? 'text-red-400' : ''}`} />
               {!collapsed && <span className="text-sm font-medium">{item.label}</span>}
             </Link>
           );
@@ -239,14 +226,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
             collapsed ? 'justify-center' : ''
           }`}
         >
-          <div className="w-7 h-7 rounded-full bg-emerald-950 border border-emerald-500/30 flex items-center justify-center shrink-0">
-            <ShieldCheck size={14} className="text-emerald-400" />
+          <div className="w-7 h-7 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0">
+            <ShieldCheck size={14} className="text-red-400" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-300 truncate">NGO Coordinator</p>
+              <p className="text-xs font-semibold text-slate-200 truncate">Incident Commander</p>
               <p className="text-[11px] text-slate-500 truncate">
-                {backendConnected ? 'Connected' : 'Local Session'}
+                {backendConnected ? 'Command Online' : 'Local Session'}
               </p>
             </div>
           )}
